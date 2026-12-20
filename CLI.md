@@ -1,0 +1,205 @@
+# Lewis AI-DLC v1.3 controller
+
+Run `python3 -m dlc` from a **trusted copy of this controller**. The runner owns the repair record, launches one editor, checks the actual changes and exports a verified Git patch. It never commits, pushes, opens a port or updates the active worktree.
+
+Use Git and Python 3.11+ on Linux, or Python 3.13+ on macOS with POSIX `waitid`, `WNOWAIT`, process groups and `flock`. Supervision checks for these APIs before launching anything. There are no Python package dependencies. The local test platform was Linux arm64 with Python 3.12 and Git 2.43. The macOS path and live Codex service were not exercised.
+
+## Try the complete local fixture
+
+From the controller root, run this block in Bash. It creates a private temporary store and a separate one-file repository. The editor is an ordinary local Python subprocess. The first change loses legitimate edits, the second deduplicates by identity. Only the last two Git commands touch the example checkout after setup.
+
+```bash
+set -eu
+lab=$(cd "$(mktemp -d)" && pwd -P)
+export DLC_STATE="$lab/state"
+python3 -m tests.fixture "$lab/repo"
+python3 -m dlc init
+
+demo_version() {
+  python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])' < "$lab/result"
+}
+
+python3 -m dlc register demo/notes save-once --repo "$lab/repo" \
+  --owner lead --reviewer peer --original tests/fixtures/original.py \
+  --preserve edits=tests/fixtures/preserve.py > "$lab/result"
+
+python3 -m dlc run demo/notes save-once --expect "$(demo_version)" \
+  --by editor --why "suppress subsequent clicks" \
+  -- python3 "$PWD/tests/fixtures/change.py" swap > "$lab/failed" || test "$?" = 1
+mv "$lab/failed" "$lab/result"
+python3 -m dlc status demo/notes save-once
+
+python3 -m dlc diagnose demo/notes save-once --expect "$(demo_version)" \
+  --by next-editor --why "reproduce on the pinned base" > "$lab/diagnosed" || test "$?" = 3
+mv "$lab/diagnosed" "$lab/result"
+printf '%s\n' 'The second edit has version 2, but the first patch rejects every nonempty list.' > "$lab/trace"
+python3 -m dlc evidence demo/notes save-once --expect "$(demo_version)" \
+  --by next-editor --trace "$lab/trace" --challenge "a nonempty list does not identify a retry" > "$lab/ready"
+mv "$lab/ready" "$lab/result"
+
+python3 -m dlc run demo/notes save-once --expect "$(demo_version)" \
+  --by next-editor --why "match draft and version" \
+  -- python3 "$PWD/tests/fixtures/change.py" good > "$lab/verified"
+mv "$lab/verified" "$lab/result"
+python3 -m dlc export demo/notes save-once --expect "$(demo_version)" > "$lab/change.patch"
+git -C "$lab/repo" apply --check "$lab/change.patch"
+git -C "$lab/repo" apply --index "$lab/change.patch"
+python3 -m dlc history demo/notes save-once
+printf 'Inspect the example in %s\n' "$lab"
+```
+
+Expect one failed repair, one reproduction, evidence and a verified change with both checks passing. The `bad` fixture instead reproduces the original bug. Use it in place of `good` in a separate example to observe the alternating regression and stop. The export must then fail. The fixture also accepts `noop`.
+
+## Set up the authoritative runner
+
+1. Pick one trusted runner, a private directory **outside all checkouts** on its local filesystem, a trusted controller version and a local Git repository with the required objects. The path must be absolute and resolved. Set `DLC_STATE` or put `--state PATH` before the subcommand. Run `init` once on a new directory. Existing directories are refused. Keep the store, its evidence and the runner's Git objects together.
+2. The coordinator maps each unresolved behavior to a stable lowercase `PROJECT BEHAVIOR` pair, for example `demo/notes save-once`. IDs start with a letter or digit and allow letters, digits, dot, underscore and hyphen. The optional slash separates organization and project. Use the same pair through renames, branches and handoffs. Use the GitHub repository's full name for GitHub events.
+3. Register once on the intended base. Registration pins the repository's current HEAD commit, the original and preserved check sources, budgets and distinct owner and reviewer IDs. A repeat cannot replace the record. Registration requires a failing original and passing preservation checks on a clean snapshot. The editor never sees staged or unstaged local changes.
+
+```bash
+export DLC_STATE="$HOME/.local/state/dlc-runner"
+python3 -m dlc init
+python3 -m dlc register demo/notes save-once --repo "$HOME/src/notes" \
+  --owner lead --reviewer peer --original "$HOME/checks/duplicate.py" \
+  --preserve edits="$HOME/checks/edits.py" --seconds 180 --wall 720
+```
+
+Supply one or more unique `--preserve NAME=FILE` arguments. Reserve `original` and `coding` for the controller. Each file is a standalone UTF-8 Python program up to 64 KiB. The runner executes the stored source via `python3 -I -B -c` in the candidate directory, with an isolated home. Use relative paths, explicit imports or subprocesses. Read the behavior independently. Keep tests and expectations outside editable code. A check must leave the tree unchanged. Exit **0** for pass, **10** for an observed product mismatch, anything else for a broken check. See [original](tests/fixtures/original.py) and [preserved](tests/fixtures/preserve.py).
+
+### Orca and handoffs
+
+In Orca select the existing project on the authoritative host, open its terminal, change to the trusted controller root and set the same `DLC_STATE`. Use a persistent terminal or tmux for long runs. A second machine can use another Orca terminal on that host or an existing authorized connection.
+
+```bash
+ssh runner 'cd "$HOME/tools/lewis-ai-dlc" && DLC_STATE="$HOME/.local/state/dlc-runner" python3 -m dlc status demo/notes save-once'
+```
+
+Use the runner's actual paths. Never copy, synchronize or mount a live database between machines. When disconnected, defer that behavior. The runner uses short SQLite transactions and a per-attempt lease. A durable reservation precedes the process. Work on other behaviors can continue.
+
+## Commands and results
+
+Every command below starts with `python3 -m dlc COMMAND PROJECT BEHAVIOR`. Use `--help` for exact options. Read `status` and `history` before a handoff. Supply the returned **version** verbatim as `--expect VERSION` on every subsequent operation except those reads. Each change returns a new version. A stale version, duplicate completion or wrong phase fails closed. Do not automate a blind retry with a fresh version.
+
+| Command | Additional arguments | Effect |
+| --- | --- | --- |
+| `status` | none | Current phase, base, budget, owner, next action and most recent evidence IDs |
+| `history` | none | Ordered events, hypotheses, evidence, recorded decisions and check outcomes |
+| `run` | `--by ID --why TEXT -- COMMAND ARG ...` | One coding process with literal arguments in scratch. Supply an absolute editor path or an executable on PATH. |
+| `codex` | `--by ID --why TEXT --home DIR --prompt TEXT` | One supervised Codex exec turn with a reviewed hook |
+| `diagnose` | `--by ID --why QUESTION` | Reproduce with the fixed checks on the base. No editor or repair credit. |
+| `evidence` | `--by ID --trace FILE --challenge TEXT` | After the first failed repair and a successful reproduction, record a fresh observation and the challenged assumption. The next hypothesis must differ. |
+| `finding` | `--by REVIEWER --id STABLE_ID --evidence TEXT` | Record a review defect at baseline or on a candidate. A repeat on a later candidate halts patching. A duplicate for the same candidate is refused. A finding on a verified change revokes it. |
+| `hold` | `--by OWNER_OR_REVIEWER --evidence TEXT` | Halt early for serious harm or structural evidence. Revoke an idle verdict or unused scope and require independent review. A used redesign goes terminal. |
+| `review` | `--by REVIEWER --structural CAUSE --evidence TEXT` | Confirm a structural cause after a stop. Use `--decline` instead of `--structural CAUSE` to close without a redesign. |
+| `authorize` | `--by OWNER --scope TEXT --evidence TEXT` | Authorize exactly one design replacement after structural review. Use `--decline` instead of `--scope TEXT` to stop. |
+| `reconcile` | `--by OWNER --evidence TEXT` | Resolve a known no-change pause or account for a lost invocation after its lease is free. |
+| `export` | none | Write only the verified binary-capable patch to stdout. Redirect to a new file and inspect before applying. |
+| `bind` | `--by REVIEWER --head SHA --evidence TEXT` | Record independent review of the exact verified tree in a single commit directly on the pinned base. |
+| `recheck` | `--by REVIEWER --base NEW_SHA` | Replay the identical patch on a descendant and rerun all checks without an editor. |
+| `gate` | `--head SHA --base SHA` or `--github-event FILE` | Return the authoritative verdict for this version and reviewed revision. |
+
+JSON goes to stdout except for patch export. Escalation notices go to stderr. Exit **0** means the requested control completed or a candidate verified. Exit **1** means the supervised operation did not verify. Exit **2** means refusal or error. A successful diagnostic exits **3** so it cannot turn an acceptance job green. On malformed input, missing JSON, a crash or a lost response, stop and read the authoritative state.
+
+### One reviewed local patch
+
+The coordinator first runs `python3 -m dlc status demo/notes save-once`. Stop if the behavior is blocked. For a ready repair, inspect **one** trusted proposal stored outside scratch, confirm its scope and keep its reviewed contents fixed. Use the exact status version, a distinct worker ID and one hypothesis.
+
+```bash
+absolute_patch="$HOME/proposals/save-once.patch"
+python3 -m dlc run demo/notes save-once --expect "$version" --by patch-worker \
+  --why "match draft and version" -- git apply --whitespace=error "$absolute_patch"
+```
+
+Use the returned verified version for `export`. Inspect the exported patch and check evidence, obtain independent review and commit only with authorization. This route supervises application and verification. It cannot meter model work done elsewhere. Plain Git supplies no usage stream, so use it only on a record without a token cap. Keep existing limits and sandbox settings intact.
+
+### Stops and budgets
+
+- Only a changed candidate with a product verdict spends a repair and its hypothesis. Original and preserved checks run together even after a mismatch. The controller detects a pass/fail reversal and reversal back across check IDs, starting with the baseline. A second product failure, alternating regression or returning finding requires independent review. The reviewer can append distinct findings during `review_required` without changing the stop reason, failure count or permissions. No third patch can start.
+- Supply a regular UTF-8 trace file of 1 to 65,536 bytes. Pipes and symbolic links are refused. Write the observation after the failed product check or the reviewer finding that rejected a verified, bound or rechecked candidate. Additional findings and diagnostics leave this cutoff unchanged. The runner rejects copies of retained outputs, including earlier diagnostics, rechecks and patches. The reviewer judges relevance and cause.
+- After `review` and `authorize`, the next `run` or `codex` spends the sole redesign. A failed, interrupted or rejected replacement ends autonomous repair, even for a setup failure.
+- A known no-op or confirmed setup failure on an ordinary repair pauses the behavior while budget remains. The owner must inspect the evidence and reconcile. The intended hypothesis can then be reused. Diagnostics and confirmed nonlaunches spend elapsed time and zero coding tokens. An editor that actually starts must report usage when metering is required, even for a no-op. Missing or uncertain usage after launch consumes the remaining configured allowance and stops the behavior.
+- A missing result, uncertain editor outcome, invalid check or exhausted budget cannot grant another attempt. Investigate a live or orphaned reservation using `status`, its scratch path and the process evidence. Never signal a stored PID. Reconciliation refuses a held lease. For a lost result it charges the reserved time and unresolved token allowance and closes the behavior. Inspect orphaned temporary files manually after a hard crash.
+- `--seconds` defaults to 300 per invocation. `--wall` defaults to four times that in total after registration. The baseline has its own single invocation limit. Setup, coding, replay and checks spend elapsed time. Waiting between commands costs nothing. The deadline uses a monotonic clock with a final expiry check. Process startup, cleanup, file I/O and recording the verdict can add latency. A local watcher inherits the lease and creates a dedicated process group before each editor or check can start. The watcher signals readiness over a private socket pair and cleans up its group on supervisor loss. Startup waits at most one second for readiness. Detached descendants that deliberately leave the group need OS containment.
+- `--tokens N` caps aggregate coding usage. Codex always requires JSONL. With a cap, a generic editor must also supply a trusted compatible stream on stdout. Use a trusted adapter when necessary. Each line is a JSON object with a `type`. Require one final newline-terminated `turn.completed` with nonnegative integer `usage.input_tokens` and `usage.output_tokens` and a positive sum. Cached input is included once. Invalid, duplicate or missing usage fails closed. The supervisor stops on an observed overrun. An entire turn can be spent before the provider reports usage. This is a turn-level limit, with no per-token cutoff or independent billing verification.
+- Each stream is bounded to 4 MiB. Inspect `$DLC_STATE/ID/` for stdout, stderr and any `candidate.diff`. Failed diffs are diagnostic only. Use `export` for integration. Evidence hashes and the checked tree are recorded outside scratch. Keep logs private and free of secrets.
+
+## Codex setup
+
+Use an already authorized **dedicated** Codex home outside the repository and store. Review its settings, tools and authentication separately. From the trusted controller directory, generate the exact [Codex hooks configuration](https://developers.openai.com/codex/hooks/) for that runner. This example refuses to overwrite existing hooks.
+
+```bash
+profile="$HOME/.codex-dlc"
+( set -C; python3 -m dlc hook-config > "$profile/hooks.json" )
+```
+
+Inspect the generated command. In local Codex using that profile, review and trust it via `/hooks`. Regenerate and review after moving the interpreter, controller or store. Do not bypass hook trust. With the current version in `$version`, launch from the Orca terminal when a model call is authorized.
+
+```bash
+python3 -m dlc codex demo/notes save-once --expect "$version" --by editor \
+  --why "deduplicate by draft version" --home "$profile" \
+  --prompt "Fix duplicate saves without dropping separate edits."
+```
+
+The launcher uses [noninteractive Codex](https://developers.openai.com/codex/noninteractive/) with JSONL, ephemeral sessions, workspace-write, subagents disabled and no Git requirement in scratch. Use a build supporting the flags in [the launcher](dlc/runner.py). Local flag checks used Codex CLI 0.179.0. Provide any required authentication through the approved profile. The controller strips inherited environment secrets. Model use can require network and incur costs. The hook itself makes no network or model calls.
+
+`hook-config` emits one synchronous catch-all `PreToolUse` handler. The runner supplies `DLC_PROJECT`, `DLC_BEHAVIOR` and `DLC_RUN`. The handler validates the live record, lease, deadline and scratch directory before atomically claiming one `apply_patch` call, which can cover multiple files. Shell access is limited to literal `pwd`, `ls`, `ls -l`, `ls -la` and `cat`, `head`, `tail` or `wc -l` with one simple relative file. It denies other local model tools, MCP calls and unrecognized inputs. Direct `hook` reads the same event on stdin. Denials return structured JSON and exit 2 with a reason on stderr. Missing or stale configuration blocks launch. A change without a recorded claim cannot verify.
+
+## Trusted GitHub merge check
+
+Keep the trusted gate separate from the public [CI workflow](.github/workflows/ci.yml). CI runs this repository's offline tests on a [hosted arm64 runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) with read-only contents access and [pinned checkout](https://github.com/actions/checkout/commit/de0fac2e4500dabe0009e67214ff5f5447ce83dd) without persisted credentials. It never receives the authoritative store or runner secrets.
+
+Binding, export and gating check evidence outside the database transaction. Each operation confirms the expected version again before recording or returning a verdict. A concurrent hold or other state change invalidates the pending operation.
+
+1. Export and independently review the exact patch. After an authorized integration step, make the commit object available in the registered runner repository. The reviewer binds its full lowercase SHA. The runner checks the object type, single parent, tree, recorded tests and evidence. Another commit with the same tree still needs its own verification and binding.
+2. On a trusted runner, use an independently obtained current GitHub pull request event for the open PR. Set the project, behavior, expected bound version and event path from trusted coordination. Never read these from the PR tree or run PR code in this check. Use a trusted installed copy of the controller and an isolated local repository containing the objects. The check reads Git metadata only.
+
+```bash
+python3 -m dlc bind demo/notes save-once --expect "$verified_version" \
+  --by peer --head "$reviewed_head" --evidence "Reviewed both save paths at this commit"
+
+# In the existing trusted check, using the version returned by bind
+python3 -m dlc gate demo/notes save-once --expect "$bound_version" \
+  --github-event "$GITHUB_EVENT_PATH"
+```
+
+Require both exit 0 and `allowed: true` in the JSON, tied to the returned head, base, tree and version. For several affected behaviors require every trusted mapping to pass. Recheck the current PR head and base immediately before merging. The direct `--head` and `--base` form takes the same full IDs from a trusted caller. This interface does not authenticate an event file, post a status, install a GitHub App or configure branch settings. Never run a privileged PR workflow, accept a PR-provided green file or give an untrusted job runner access.
+
+If parallel work advances the base, the reviewer can use `recheck` once the new objects are available.
+
+```bash
+python3 -m dlc recheck demo/notes save-once --expect "$bound_version" \
+  --by peer --base "$new_base"
+```
+
+This invalidates the old binding, checks ancestry, reproduces the original failure with preservation intact, applies the unchanged accepted patch and requires every check to pass. It spends remaining wall time and preserves token use, prior failures, redesign history and roles. Success requires a new review and `bind` on the integrated head. A conflict, changed baseline, regression or indeterminate replay stops autonomous changes. Hand the base IDs, candidate and logs to the owner.
+
+## Trust boundary
+
+The coordinator authenticates people, restricts access to the trusted runner and assigns stable IDs. Actor labels alone cannot authenticate a person. The store checks the assigned roles and rejects reviewer-authored repairs. SQLite transactions, version checks and hashes detect conflicting operations and damaged records. They cannot protect against a malicious administrator, database rollback, a deliberately renamed behavior or a second independent store.
+
+The supervisor owns the launch limit even when hooks fail. It checks out tracked files using a private Git index and local object reads. It captures changes including untracked and ignored files, reconstructs the patch in a clean directory and runs the fixed checks there. Use ordinary files only. Symlinks, submodules and project `.codex` settings are unsupported. Keep generated artifacts and sensitive data out of scratch. A command can perform many internal actions. Count one supervised invocation as at most one candidate.
+
+**An arbitrary command running as the same OS user is not a security sandbox.** A process can access absolute paths, escape its process group, lie about usage or run other programs. Hooks also have coverage gaps. Use only trusted commands and projects here. For untrusted code use a separate, confined execution environment with no credentials, external network, runner state or active checkout access. Give the trusted supervisor only a candidate to check under the appropriate isolation.
+
+## Local verification and timing
+
+```bash
+python3 -B -m unittest discover -v
+python3 -B -m tests.benchmark --samples 30
+```
+
+The benchmark runs fresh CLI processes and the generated hook through a shell. It pairs the same one-file editor and two Python checks with and without supervision. Direct runs start with the file already available. Supervised runs include ledger operations, scratch creation, process management, Git replay, checks, evidence and cleanup. Registration, model time and queueing are excluded. Overhead is measured per pair.
+
+One local run of 30 pairs on Linux arm64, Python 3.12.3 and Git 2.43.0 produced the following medians and nearest-rank p95 values. Small samples on this fixture are directional.
+
+| Operation | p50 ms | p95 ms |
+| --- | ---: | ---: |
+| Single original check | 22.15 | 26.45 |
+| Single preservation check | 21.79 | 24.70 |
+| Editor alone | 21.24 | 24.66 |
+| Hook allowing a read | 28.75 | 30.44 |
+| Hook denying a shell write | 28.11 | 31.15 |
+| CLI status | 50.68 | 54.03 |
+| Direct editor and both checks | 65.66 | 71.34 |
+| Supervised CLI run | 202.85 | 216.58 |
+| Paired extra time | 136.94 | 151.35 |

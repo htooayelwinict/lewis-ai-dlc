@@ -1,6 +1,6 @@
-# Lewis AI-DLC v1.2 · Worked examples
+# Lewis AI-DLC v1.3 · Worked examples
 
-These fictional examples show how to apply the [agent template](WORKFLOW.md). The expected outcomes are acceptance criteria.
+These fictional examples show how to apply the [agent template](WORKFLOW.md). The expected outcomes are acceptance criteria. The [controller reference](CLI.md) covers supervised runs.
 
 ## New product · Save and reopen a draft
 
@@ -9,8 +9,11 @@ These fictional examples show how to apply the [agent template](WORKFLOW.md). Th
 | Outcome | A writer can save a draft, close the app and resume editing later. |
 | Proof | Save “Train leaves at 8”, restart the app and reopen the draft. The exact text appears once and can be edited. |
 | Scope | One owner connects the editor to local storage. Cloud sync and deployment are outside scope. |
+| Authority | Edit and test the local feature. Obtain review before committing. |
 | Environment | Run the app in a fresh test profile. Record the revision and the startup and verification commands. |
+| References | Use the agreed draft behavior. For a port, keep the original app's saved text and reopen sequence. |
 | History | New flow. No failed repairs. |
+| Report to | Give the integrator a link to the task record with the restart result and outstanding checks. |
 
 Connect the editor, save operation and storage before polishing the toolbar. Restart the application to rule out an in-memory result. Once the flow works, automate the restart check. Run the required suite while a reviewer examines the same change.
 
@@ -30,6 +33,14 @@ Connect the editor, save operation and storage before polishing the toolbar. Res
 | Replacement | If authorized, identify each save by draft and edit version. Two clicks or a retry for the same edit reuse the identity. A new edit gets a new version. Enforce uniqueness in storage. | Verify one record per edit, separate edits, retry after a lost response and a normal save. |
 
 If the replacement fails, leave the issue open. Report the failing input, observed state, revision, remaining risk and decision needed. Do not repeat the external action to see what happens.
+
+### From skill to evidence
+
+1. Use `superpowers:brainstorming` to compare a time delay, a button lock and a stable edit identity. Use `superpowers:systematic-debugging` to trace the retry through storage. Both clicks reach the same write, but a separate edit also looks like a retry.
+2. Keep the tasks in the Brief for a small local change. Invoke `superpowers:writing-plans` if the change spans clients, storage and a migration with separate owners. Define the version contract first.
+3. Use `superpowers:test-driven-development` to capture the duplicate and preserve two legitimate edits. The [CLI walkthrough](CLI.md) exercises a small, deterministic version of these checks.
+4. Use `superpowers:requesting-code-review` and `code-review` on the candidate. With `superpowers:receiving-code-review`, check a reviewer's claim that a different draft with the same version could be dropped. The preservation check must retain both drafts.
+5. Use `superpowers:verification-before-completion` to confirm the integrated result. For a real app, replay a lost acknowledgement and reopen both drafts. The small controller fixture alone cannot prove persistence in that app.
 
 ## Quick checks for the person coordinating
 

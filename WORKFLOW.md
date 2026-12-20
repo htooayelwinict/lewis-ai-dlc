@@ -1,59 +1,139 @@
-# Lewis AI-DLC v1.2
+# Lewis AI-DLC v1.3
 
-Deliver a working user outcome quickly. Verify it on the integrated revision. Stop repair loops before they waste time or tokens.
+You are the worker responsible for the outcome in the Brief. Your coordinator integrates the work and checks your evidence. **Done means a user can complete the requested action on the integrated revision, and you ran the check that shows it.** State release and deployment separately.
+
+**Speed matters on every implementation.** Choose the shortest reliable way to prove the outcome. Reuse a valid plan, keep changes small, overlap independent work with verification and stop unproductive repairs early. Record time to the first working flow and to verified integration.
+
+Follow the eight steps in order for each useful increment. A small change can fit in a single task record. Use [Diagnosis mode](#diagnosis-mode) for investigations. Apply [Loop breaker](#loop-breaker), [Blockers](#blockers) and [Hard stops](#hard-stops) throughout.
 
 ## Brief
 
-Fill in once. Reuse the existing task record and its repair history on every handoff.
+The coordinator fills this in once. Reuse it on handoff.
 
-- **Outcome** — What can the user do when this works?
-- **Proof** — Give the input, action, expected result and behavior that must stay unchanged.
-- **Scope** — Name the owner, boundaries, dependencies and allowed actions.
-- **Environment** — Identify the revision, runtime, project rules and required checks.
-- **History** — Link the last verified state, failed attempts, evidence and remaining budget.
+- **Outcome** · What can the user do? What would count as failure?
+- **Scope** · Owner, files, dependencies, integration owner and explicit exclusions.
+- **Proof** · Action or command, input, expected observation, behavior to preserve, fastest reliable check and required final checks.
+- **Authority** · Which edits, commits, merges, external actions and releases are permitted? Name any approval boundaries.
+- **Environment** · Revision, runtime, workspace rules, setup, build, test, integration and rollback commands.
+- **References** · Source behavior for a port, earlier plans, findings and decisions.
+- **History** · Stable project and behavior IDs, authoritative runner, last verified state, failed attempts, evidence, remaining time, tokens and repair budget.
+- **Report to** · Coordinator, task record, delivery channel and who can resolve a blocker.
 
-## 1. Start with the shortest safe path
+## How to use the skills
 
-Read the brief and the actual implementation. Check the workspace, runtime, dependencies and build capacity. Automate repeatable readiness checks. Confirm risky assumptions early. Reuse a valid plan. Keep routine decisions within scope and ask only when the outcome or authority would change.
+Invoke each named [Superpowers skill](https://github.com/obra/superpowers) at its step when applicable. Read the installed instructions and use them. Record the invocation and the resulting decision or evidence once. Reuse that result while its inputs hold. Answer routine questions from the Brief, repository and runtime. Respect the owner's decisions, project rules and approval boundaries. The build-first exception in step 5 and the stricter repair ceiling below take precedence over generic skill defaults.
 
-### New product or port
+If a skill is unavailable, name the missing capability and the equivalent procedure or tool you actually used. A missing tool never waives a required check or independent review. The controller supervises repair attempts. It cannot establish that a person or agent followed every instruction here.
 
-Connect the smallest useful user flow through its real components. For a port, capture an input and expected output from the original first. Build, run and observe the flow, then add checks, improve it and repeat. Initial feature code can come before tests. Verify each working increment before accepting it.
+## 1. Understand the request
 
-### Existing product
+Read the Brief, project guide, named files, conventions, local changes and real runtime. Check the revision, tooling, services and build capacity. State the scope, exclusions and runnable acceptance checks. On handoff, read the last evidence and remaining budget before doing any work.
 
-Record the baseline and what must keep working. For an enhancement, implement the requested difference. For a defect, reproduce it and keep a failing regression check. For performance work, compare equivalent runs. Separate environment failures from product defects. Trace cause to symptom and double-check the smallest lasting fix.
+- **New product or port.** Pick the smallest useful end-to-end flow. For a port, capture a real example from the source first, with input and observed output.
+- **Existing product.** Measure the baseline. Identify the requested difference and what must remain unchanged. Reproduce defects and keep the failing output. Compare equivalent inputs for performance work. Resolve setup errors in the environment.
 
-| Class | Evidence | Action |
-| --- | --- | --- |
-| 1 · Local | One code path violates the expected behavior. | Correct that logic. |
-| 2 · Feature | The feature's wiring or responsibilities cause the failure. | Repair that feature and preserve its other behavior. |
-| 3 · Systemic | The design prevents a lasting local or feature fix. | Replace the faulty design, remove obsolete patches and verify the replacement. |
+## 2. Validate the plan
 
-## 2. Keep work moving
+Invoke `superpowers:brainstorming` to challenge the design, edge cases and risks. Compare the preferred approach with two alternatives. Invoke `superpowers:systematic-debugging` to check assumptions about the code and environment. Link each material assumption to a file and line or command output, or mark it unresolved.
 
-Give each outcome one owner. Split independent work by available build capacity and keep file ownership clear. Reserve capacity for verification. Run focused checks early. Once a coherent change is ready, overlap independent review and required checks on the same revision. Continue unrelated, authorized work while a check runs.
+Fix a mistaken plan within scope. Record what changed and why. Escalate a change in outcome or authority. Keep independent work moving. Save a three-to-six-line summary of what held up, what failed and the plan now.
 
-For irreversible or external actions, verify permission and plan recovery. Record each side effect and make retries safe. If the outcome is unknown, reconcile it before retrying.
+## 3. Design the smallest lasting change
 
-## 3. Break the repair loop
+Write down boundaries, inputs, outputs, source of truth, failure handling, observability and rollback. Give a reason for rejecting each alternative. Classify known problems using [Issue classes](#issue-classes) before building on the affected code.
 
-Track attempts against the unresolved behavior. A repair attempt is a proposed fix applied and checked against the original failure. Reproduction and diagnostic checks do not spend an attempt. Never repeat an action without new evidence or a specific question it can answer.
+For concurrent or stateful work, map each state, transition, durable write, crash result and recovery action first. For external actions, verify authority, record intent before dispatch, make replays safe and save the receipt. Reconcile an unknown outcome before any retry.
 
-| Trigger | Response |
+## 4. Split and schedule
+
+Map each task to one behavior, its check, its files and dependencies. Invoke `superpowers:writing-plans` when there are more than a handful of tasks or the dependencies need explanation. Reuse a sound plan.
+
+Give each outcome one owner. Use authorized parallel agents for independent work with separate files, isolated state and one integrator. Size parallelism to build capacity. Reserve a slot for proof. Finish the current acceptance checks before opening unrelated feature work. A blocked dependency can use an agreed test double until real integration is possible.
+
+## 5. Build and test
+
+- **New product or port.** Connect the real components, run the flow, observe the result and compare the reference for a port. Initial feature code may precede tests. Capture automated coverage before accepting the increment. Invoke `superpowers:test-driven-development` for subsequent corrections.
+- **Existing product.** Use the recorded baseline. For a change, express the intended difference and preserve existing behavior. Invoke `superpowers:test-driven-development` for defects and behavior changes. Watch the regression fail for the intended reason, make the smallest proven change, verify it passes, then refactor. Keep the failing and passing evidence.
+
+Run focused checks during development. Start the full required suite on the coherent candidate. Overlap it with independent review of that exact candidate. Record coverage, actual results and blockers. If a fix is needed, route it through the [Loop breaker](#loop-breaker) before editing.
+
+## 6. Review before every authorized commit
+
+Invoke `superpowers:requesting-code-review` with an independent reviewer. Also run `code-review` or the installed equivalent, such as `codex review`. Give both the same staged change, base, requirements, preserved behavior and acceptance checks. Isolate unrelated local changes. Invite an independent judgment.
+
+Invoke `superpowers:receiving-code-review`. Verify every finding against the code and evidence. Give each ID one disposition before committing.
+
+| Disposition | Evidence required |
 | --- | --- |
-| First failed fix | Record what failed. Reproduce it, challenge the assumption and require new evidence before a second fix. |
-| Second failed fix | Stop patching. Warn the owner and get an independent assessment of the cause. No third patch. |
-| Fixing A breaks B and fixing B breaks A, or the same review finding returns | Stop patching immediately, even before the limit. Alert the owner and independently reassess the related behaviors together. |
-| A structural cause is confirmed | Within scope, replace the faulty design once. Test the original failure and all related behavior together. |
-| The redesign fails, reassessment gives no justified redesign, or authority runs out | Stop autonomous repair of this issue. Report the evidence, owner and exact decision or new evidence needed to resume. Keep independent work moving. |
+| Fixed | Cause, change and passing regression check. |
+| Refuted | Counterexample or proof that the finding does not apply. |
+| Recorded | Class, file and line, impact, strategy and responsible owner for deferred work. |
 
-Two failed fixes are the maximum, never a target. A recurring symptom warrants investigation. A rewrite requires evidence. Do not start a new patch cycle after a redesign. Changing agents, models, sessions, branches or issue names never resets the count.
+Resolve reachable security, corruption, data loss, duplicate side effect and broken core flow issues before integration. If authority is missing, hold the affected change. Round one covers the complete change. Round two covers only the fixes and their effects. Record unrelated findings separately. A returning finding or need for a third round stops patching. Save the decisions and blockers.
 
-Keep one short record per attempt with the behavior, revision, hypothesis, change, observed result, elapsed time and token use when available. Carry it forward. Never disable a check, lower its target or hide a regression to get a pass.
+## 7. Verify and integrate
 
-## 4. Verify and finish
+Invoke `superpowers:verification-before-completion`. Run the acceptance checks fresh, read the exit status and output, and retain the evidence. Check the actual UI, API or device path and persisted state. Recheck the preserved behavior. A blocked check stays open.
 
-Before each authorized commit, independently review the staged change, resolve findings and recheck the fixes. If the revision or base changes, verify the integrated result again. Keep all required checks. Run the actual end-to-end flow and check preserved behavior.
+Verify the reviewed candidate and integrate as authorized. For supervised repairs, export only a verified patch. The independent reviewer binds the exact integrated commit to the pinned base before checking the gate. If parallel work advances the base, the reviewer uses `recheck` to replay the unchanged patch on the new base without another editor. Recheck the baseline and result, then bind the new commit. A conflict requires a handoff. Whenever the base or candidate changes, rerun the required suite on the resulting integration. Never reuse a stale gate.
 
-Report what worked, the revision and environment, observed evidence, outstanding risks and release state. A blocked check stays open. Release only with authorization, then verify the deployed behavior. Keep routine notes in the task record and flag a repair loop as soon as it appears.
+Clean up your own temporary work. Verify an authorized release separately and use the agreed rollback if necessary.
+
+## 8. Report the outcome
+
+Report what the user can do, revision and environment, acceptance inputs and observed results, test counts and failing-first evidence where applicable, finding dispositions, skipped checks, unresolved risks, work outside scope and actual publication or deployment status. Include elapsed time, waiting, rework and measured token use when available. Put routine summaries after steps 2, 5 and 6 in the task record. Alert the owner promptly about a loop, a material decision or a broken outcome.
+
+## Issue classes
+
+For every defect, failed check or finding, use `superpowers:systematic-debugging` to trace cause to symptom with evidence. Separate environment failures and unknown causes first. Invoke `superpowers:brainstorming` to compare lasting fixes.
+
+| Class | Proof | Action |
+| --- | --- | --- |
+| 1 · Local logic | One path violates the contract. | Correct that logic without changing interfaces. |
+| 2 · Feature | Wiring or responsibility inside one feature causes the problem. | Make the smallest design change within the feature. State what stays intact. |
+| 3 · Systemic | A shared design prevents a lasting local or feature fix. | With independent confirmation and authority, remove the faulty design and accumulated patches. Replace it once and verify related paths together. |
+
+Double-check both ways. Would a smaller change simply delay recurrence? Would a narrower solution actually eliminate the cause? Avoid stacked patches and shims that preserve a failed design. Record issue ID, symptom, verified causal chain, class and reasoning, file and line, repair history, strategy and double-check verdict.
+
+## Loop breaker
+
+Use the v1.3 controller for supervised repairs. The coordinator pins the original failing check and preservation checks under one stable project and behavior ID on one authoritative runner. Read its state before each handoff. Never reset the count by changing the agent, model, session, branch, machine or issue title. If state is unavailable, keep that repair read-only.
+
+A repair is a proposed fix applied and checked against the failure. Reproduction and diagnostics consume time but no fix attempt. Record each hypothesis, change, revision, result, elapsed time and metered use. Keep checks intact. Reconcile interruptions and unknown results before any repeat.
+
+| Trigger | Required action |
+| --- | --- |
+| First failed fix | Challenge the assumption. Reproduce the original failure and attach fresh evidence before a second, different hypothesis. Stop sooner if nothing new can be learned. |
+| Second failed fix across all handoffs | Stop patching and alert the owner. **No third patch.** |
+| Alternating regressions or a recurring review ID | Stop immediately. Review related paths together even if budget remains. |
+| A fix creates serious harm, a previously fixed symptom returns or review would enter round three | Halt the affected change. Record the finding and request independent reassessment. |
+| Independent review proves a structural cause | Record the failed assumptions and evidence in a short reassessment. The owner may authorize one scoped replacement. Return to design, preserve failing tests and verify every affected behavior. |
+| Replacement fails, budget expires, authority is missing or no redesign is justified | End autonomous repair. Report evidence, remaining risk, owner and the exact decision or evidence needed. Continue independent work. |
+
+A loop is a signal to investigate. A rewrite requires proof and permission. Never grant yourself a redesign or start another patch cycle after it. The reviewer records each confirmed review issue with `finding` and the same ID across revisions. For serious harm or an early structural diagnosis, the owner or reviewer uses `hold` with evidence on an idle record. This revokes any previous approval. Human findings must reach the runner before it can act on them.
+
+## Blockers
+
+Try an independent safe route before escalating. Never repeat an action without new evidence or a specific question. Respect the repair, time and token limits.
+
+| Blocker | Next move |
+| --- | --- |
+| Timeout, lock or flaky tool | Identify who owns the resource, inspect logs and isolate one variable. Bound reproduction by the evidence needed and the available budget. |
+| Missing tool, service or permission | Check the local setup and an equivalent authorized path. Complete independent work offline and identify the missing step. |
+| Unclear requirement | Use the safest reading supported by the Brief and code. Record the assumption. Escalate only if the outcome would change. |
+| Another worker or external dependency | Use the agreed interface for independent work. Record who will unblock real verification and what event resumes it. |
+| Finding outside scope | Record impact, evidence and owner. Keep affected release blockers visible. |
+| Owner decision | Ask one concise question with a recommendation. Continue unrelated work. End a blocked turn with a handoff instead of polling. |
+
+## Hard stops
+
+Stop the affected action if it would destroy or overwrite another person's work, be irreversible without approval, exceed the Brief, change the promised outcome or bypass an intentional guardrail. Pushing, deployment, spending, paid or live calls and credential access need explicit authority. Never expose secrets. Keep all unrelated authorized work moving.
+
+## Diagnosis mode
+
+For an investigation or a systemic issue spanning features, replace steps 3 through 7 with these four phases. Finish with step 8. A diagnosis alone grants no authority to implement a redesign.
+
+1. **Inspect the full scope.** Trace every relevant module, data flow and integration boundary. Retain file, line, snippet and reproduction evidence. Mark coverage gaps.
+2. **Build one issue register.** Record ID, description, severity, proof, cause and relationships for every issue.
+3. **Design one coherent solution.** Group shared causes, compare alternatives, reject symptom patches and cross-check every issue against a lasting change.
+4. **Write one plan.** Map each ID to cause, design change and verification. Say what to remove, what to rebuild and why recurrence will be prevented or visible. Assign ownership and identify any approval needed.
