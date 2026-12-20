@@ -17,6 +17,16 @@ def parser():
     commands.add_parser("init", help="create a new private store once")
     commands.add_parser("hook-config", help="print hooks.json for a dedicated Codex profile")
     commands.add_parser("hook", help="handle a PreToolUse event from stdin")
+    plan = commands.add_parser("plan", allow_abbrev=False, help="pin a trusted build and test plan")
+    plan.add_argument("project")
+    plan.add_argument("--repo", required=True, type=Path)
+    plan.add_argument("--file", required=True, type=Path)
+    plan.add_argument("--expect", help="current plan version for an intentional revision")
+    task = commands.add_parser("task", allow_abbrev=False, help="run or reuse one pinned task")
+    task.add_argument("project")
+    task.add_argument("task")
+    task.add_argument("--fresh", type=Path, metavar="EVIDENCE", help="one bounded diagnostic")
+    commands.add_parser("next", help="show ready tasks, evidence and blockers").add_argument("project")
     for action in ("register", "status", "history", "run", "codex", "diagnose", "evidence",
                    "finding", "hold", "review", "authorize", "reconcile", "export", "bind",
                    "recheck", "gate"):
@@ -94,6 +104,10 @@ def dispatch(args):
     if action == "hook-config":
         with database(root):
             return hook.config(root)
+    if action in ("plan", "task", "next"):
+        from . import speed
+        key(args.project, "tasks")
+        return speed.dispatch(root, args)
     pair = key(args.project, args.behavior)
     if action == "register":
         return policy.status(*runner.register(root, pair, args))
@@ -153,6 +167,8 @@ def main(argv):
             sys.stdout.buffer.write(output)
             return 0
         print(json.dumps(output, sort_keys=True))
+        if args.action == "task":
+            return 2 if output.get("refused") else int(output["status"] != "passed")
         if output.get("phase") in {"review_required", "paused", "terminal", "evidence_required"}:
             print(f"{output['owner']}: {output['reason']}. {output['next']}", file=sys.stderr)
         if args.action == "diagnose":

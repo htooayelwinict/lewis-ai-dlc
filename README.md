@@ -1,6 +1,6 @@
-# Lewis AI-DLC v1.3
+# Lewis AI-DLC v1.4
 
-Lewis AI-DLC helps coding agents deliver verified changes quickly. Version 1.3 combines the original eight-step Superpowers workflow, [selected research](PRACTICES.md#research-crosswalk) and the two implementation paths from [v1.2](https://github.com/htooayelwinict/lewis-ai-dlc/tree/v1.2). It adds a local controller for supervised repairs.
+Lewis AI-DLC helps coding agents deliver verified changes quickly. Version 1.4 adds a [build and test plan](CLI.md#build-and-test-plans) to the local repair controller. It keeps the eight-step Superpowers workflow, [selected research](PRACTICES.md#research-crosswalk) and the two implementation paths from [v1.2](https://github.com/htooayelwinict/lewis-ai-dlc/tree/v1.2).
 
 **Two failed fixes end the patch cycle.** The controller checks the shared record before launching a repair. A third patch must be refused before it can run. A handoff never resets the count.
 
@@ -8,14 +8,19 @@ Lewis AI-DLC helps coding agents deliver verified changes quickly. Version 1.3 c
 
 ## Try it locally
 
-Use **controller v1.3.1** for this workflow. It fixes repeated process cleanup that could stop registration on macOS. The worker prompt, practices and repair history format are unchanged.
+From a trusted controller checkout with Git and Python 3.11+ on Linux or Python 3.13+ on macOS, try either offline path.
 
-Use a trusted checkout with Git and Python 3.11+ on Linux or a compatible Python 3.13+ on macOS. From the repository root, run `python3 -B -m unittest discover -v` to exercise the offline controls. The [walkthrough](CLI.md#try-the-complete-local-fixture) creates a disposable project and shows a failed fix, a handoff and a verified patch. It needs no model account.
+```bash
+python3 -B -m tests.speed_demo
+python3 -B -m tests.speed_demo --existing
+```
+
+Each trial saves and reopens a draft, builds an artifact and checks it. The repeat uses four fresh CLI processes. Look for an empty `repeat.executions` list and four reused results. The [repair walkthrough](CLI.md#try-the-complete-local-fixture) separately demonstrates a failed fix, a handoff and a verified patch. Neither trial needs a model account.
 
 ## Start with the outcome
 
 1. Give the worker the [full prompt and completed Brief](WORKFLOW.md#brief). Choose a single user action and the fastest reliable check for its result.
-2. Use the path below. Check independent work in parallel when the build machine has capacity.
+2. Have the coordinator pin the [trusted plan](CLI.md#build-and-test-plans) with `python3 -m dlc plan`. Use `next PROJECT` to choose ready work, then `task PROJECT TASK` to run it or verify the evidence for reuse.
 3. When a repair is needed, give it a stable behavior ID and fixed checks. Use the [controller](CLI.md) to run the repair. Keep its record across sessions and machines.
 
 | If you're working on | Start here | Prove it with |
@@ -57,6 +62,7 @@ The controller governs the commands it launches. Copying the Markdown, opening a
 
 | Route | What the controller can check |
 | --- | --- |
+| A planned build or test | Whether the inputs and artifacts still match, which prerequisites passed, and whether another worker already claimed the task. These results never grant repair or review authority. |
 | A reviewed local Git patch | Whether to start the application, whether the patch passes both kinds of checks and which content to export. Drafting outside the runner remains the coordinator's responsibility. |
 | A trusted editor command | One bounded invocation and its resulting change. The command itself must honor the single-candidate contract. |
 | [Supervised Codex](CLI.md#codex-setup) | The invocation, a single patch claim through the trusted hook, reported turn usage and the checked result. This requires a working sandbox and a dedicated, authorized profile. |
@@ -69,7 +75,7 @@ The integrated revision passes the real user flow and the required checks. The r
 
 ## Speed on every change
 
-Keep routine decisions local. Run focused checks while developing and overlap review with the required suite on the same change. Record the time to a working flow and to verified integration. Review build queues and repeated work before adding more agents. See [how to compare results](PRACTICES.md#check-whether-the-workflow-is-faster).
+Start with a working flow on new products or a measured baseline on existing work. Run focused tasks while developing. The controller blocks the full task until they pass, then reuses a matching successful result across handoffs. Start independent review alongside that full run. When a task is busy, take another ready task. See [how to compare results](PRACTICES.md#check-whether-the-workflow-is-faster).
 
 Run `python3 -B -m tests.benchmark --samples 30` for paired measurements of a small edit with and without supervision. See [the benchmark method and results](CLI.md#local-verification-and-timing) for what those timings include.
 

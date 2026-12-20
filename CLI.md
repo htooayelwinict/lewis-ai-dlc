@@ -1,10 +1,10 @@
-# Lewis AI-DLC v1.3.1 controller
+# Lewis AI-DLC v1.4 controller
 
 Run `python3 -m dlc` from a **trusted copy of this controller**. The runner owns the repair record, launches one editor, checks the actual changes and exports a verified Git patch. It never commits, pushes, opens a port or updates the active worktree.
 
 Use Git and Python 3.11+ on Linux, or Python 3.13+ on macOS with POSIX `waitid`, `WNOWAIT`, process groups and `flock`. There are no Python package dependencies. Check `python3 --version` in the same shell that will run the tests. On macOS, an older system Python may lack the required APIs. Put the compatible interpreter first on the test shell's `PATH` so the fixtures use it too. Keep the temporary directory and controller state outside Git worktrees.
 
-Version 1.3.1 corrects a macOS failure where the supervisor tried to stop a process group again after the first stop succeeded. Use the same trusted store and behavior IDs when updating the controller. Regenerate and review any dedicated hook that refers to an older controller path. The offline suite exercises a simulated Codex turn. Live editing requires separate validation.
+Version 1.4 adds [build and test plans](#build-and-test-plans) and retains the v1.3.1 process cleanup and repair record format. Keep the same trusted store and behavior IDs when updating. The first plan adds a separate table on that runner. It leaves existing case records, budgets, hook claims and approvals alone. Regenerate and review any dedicated hook that refers to an older controller path. The offline suite exercises a simulated Codex turn. Live editing requires separate validation.
 
 ## Try the complete local fixture
 
@@ -78,9 +78,89 @@ ssh runner 'cd "$HOME/tools/lewis-ai-dlc" && DLC_STATE="$HOME/.local/state/dlc-r
 
 Use the runner's actual paths. Never copy, synchronize or mount a live database between machines. When disconnected, defer that behavior. The runner uses short SQLite transactions and a per-attempt lease. A durable reservation precedes the process. Work on other behaviors can continue.
 
+## Build and test plans
+
+Use this path for repeatable offline builds and tests. The coordinator pins reviewed tasks from outside the checkout. Each request names one task. The runner checks the current files and stored evidence before deciding whether to launch it. The repair controller independently runs its own mandatory verification.
+
+### Five-minute trial
+
+From a trusted controller checkout, run either `python3 -B -m tests.speed_demo` or `python3 -B -m tests.speed_demo --existing`. Both clean up after themselves. To inspect the plan and make a change in a disposable directory, use the following Bash block.
+
+```bash
+set -eu
+lab=$(cd "$(mktemp -d)" && pwd -P)
+python3 -B -m tests.speed_demo --keep "$lab/trial"
+export DLC_STATE="$lab/trial/state"
+cat "$lab/trial/plan.json"
+python3 -B -m dlc next demo/notes
+printf '\n# New candidate\n' >> "$lab/trial/source/draft.py"
+python3 -B -m dlc next demo/notes
+for task in flow build focus full; do
+  python3 -B -m dlc task demo/notes "$task"
+done
+python3 -B -m dlc task demo/notes full
+cat "$lab/trial/launches"
+```
+
+The first `next` reports `complete: true`. After the edit, start with `flow`. The last full request reports `cached: true` and adds no line to the launch log. The trial's counter is test instrumentation in its own private directory.
+
+### Pin a trusted plan
+
+On a new runner use `init` once as described [above](#set-up-the-authoritative-runner). Choose one stable project ID and a source directory separate from the store. A Git checkout is optional. Keep the reviewed JSON file outside both. For example, from the controller root with the three paths set in your shell, run the following commands.
+
+```bash
+python3 -m dlc plan demo/notes --repo "$SOURCE" --file "$PLAN"
+python3 -m dlc next demo/notes
+python3 -m dlc task demo/notes open
+```
+
+This example assumes the project supplies `check.py` and the named inputs. The trial above creates a complete runnable plan and program.
+
+```json
+{
+  "mode": "new",
+  "runtime": "python-stdlib-v1",
+  "tasks": [
+    {"id": "open", "kind": "flow", "argv": ["python3", "-B", "check.py", "open"], "inputs": ["check.py", "src"], "seconds": 10},
+    {"id": "compile", "kind": "build", "argv": ["python3", "-B", "check.py", "build"], "inputs": ["check.py", "src", "settings.json"], "outputs": ["dist/app.pyc"], "seconds": 30},
+    {"id": "save", "kind": "focus", "argv": ["python3", "-B", "check.py", "save"], "inputs": ["check.py"], "needs": ["compile"], "seconds": 10},
+    {"id": "suite", "kind": "full", "argv": ["python3", "-B", "check.py", "all"], "inputs": ["."], "seconds": 90}
+  ]
+}
+```
+
+- A plan holds 3 to 100 ordered tasks in at most 64 KiB. Use stable lowercase IDs. Supply literal `argv` with an installed executable, explicit file or directory inputs, and a positive `seconds` limit up to 86400. Use a nonempty `runtime` label for the pinned toolchain and configuration.
+- For `new`, start with a `flow` exercising one user action. For `existing`, start with a `baseline` pinned against the original inputs before edits. Exit zero means success. Only a baseline can declare `"expect": 10` to capture an expected product mismatch. A successful baseline remains historical evidence after edits. A new-product flow must still pass on its current inputs.
+- The first task precedes every other task. Add builds and at least one `focus`. List earlier IDs under `needs` for additional dependencies. Finish with one `full` task. It automatically requires every earlier task, including independent checks. Run each ready ID explicitly. The runner never launches a chain behind your back.
+- Only builds declare `outputs`. Each must produce one or more nonempty regular files at unique relative paths in scratch. The runner stores validated copies, then supplies copies to dependent tasks at the same paths. A source file cannot be an output or its parent directory.
+- Plan changes require the current `plan` value from `next`. Review the new file and repeat `plan` with `--expect PLAN_VERSION`. The project keeps its source location, mode, task IDs and task types. Equivalent commands with the same inputs and outputs cannot move to another ID. Reordering paths or adjusting a later timeout preserves previous outcomes and retry limits.
+- For existing work the entire baseline task and runtime are immutable. Later task edits keep the original evidence even if a baseline file has since moved. New-product runtime revisions invalidate affected results. Editing the JSON on disk alone changes nothing.
+
+### Run, reuse and recover
+
+`next PROJECT` returns each task's state and evidence, ready IDs in `next`, a summary and a `complete` flag for the full task. An empty list can mean busy, blocked or complete. Read the reasons. If another terminal owns a claim, choose independent work or await its handoff. A short SQLite transaction reserves the task before launch, even across different source versions. A per-run lease distinguishes a live process from a lost claim.
+
+`task PROJECT ID` exits 0 for a verified or reused success, 1 for an executed task without a passing outcome, and 2 for refusal. Check `cached`, `key`, the run `id`, `argv` and `elapsed_ms`. A hit returns the original run duration. Inspect `$DLC_STATE/ID/task.out`, `task.err` and build files under `files/`. Keep these private. Restoring a past input also restores its past failure history.
+
+For a failed check, timeout, restored stale input or a passing focused check that needs a diagnostic, provide a JSON file up to 4096 bytes containing new evidence. For example, record `{"question":"Was the fixture locked?","observation":"The previous worker released the fixture after the failed run."}` and use `python3 -m dlc task demo/notes save --fresh "$EVIDENCE"`. One fresh invocation is allowed per task fingerprint under the plan's time limit. The observation must be new for that task. The coordinator must verify the claim.
+
+Defer diagnostics while a dependent task is running. Passing full tasks cannot be forced to repeat. A lost or interrupted invocation remains unknown and cannot be retried on that fingerprint, even with `--fresh`. Inspect the process and evidence before changing inputs.
+
+### What a match covers
+
+The runner hashes declared source names, bytes and file modes, the actual command and executable bytes, search path, platform, runtime and required build artifacts. Declared directories include untracked, ignored and dirty files recursively. `.` selects the tree except root Git metadata. Avoid secrets, symlinks, special files and nested repositories.
+
+A prerequisite must pass before work starts. For ordinary tasks, only prerequisites that supply build files contribute their fingerprints and output hashes to the match. For example, if an unrelated flow input changes, run the flow again. When it passes, matching builds remain reusable and unchanged failures remain blocked. The full task also includes the current identities of all earlier tasks. A new execution ID alone does not change the candidate.
+
+The runner validates earlier logs and output hashes, copies selected files into a fresh temporary directory on a miss, and checks the inputs again before accepting the result. A mid-run change makes the result stale. Within a single decision it shares matching file digests across overlapping declarations. Every new decision and post-run scan starts fresh.
+
+Each preflight scan has its own task time limit before a claim. After reservation, copying, the command and final validation share one deadline. The supervisor enforces command timeouts. Directory walks and file transfers check the clock between entries and at most 1 MiB of data at a time. A blocking filesystem operation, process cleanup, database wait or evidence write can extend elapsed time. The limit is not an upper bound on total CLI latency.
+
+Use deterministic, trusted tools only. Supply configuration, scripts, fixtures and lockfiles under `inputs`. Pin transitive tools and installed packages on the runner. The controller cannot discover undeclared external reads, toolchain drift behind the same runtime label, service state or nondeterminism. The clean environment and private working directory are not an OS sandbox. Keep arbitrary shell commands, editors, network calls, deployments and other side effects outside this facility. It confers no approval to act. Mandatory repair checks, reviewer decisions, integration checks and the exact GitHub gate remain separate and fresh.
+
 ## Commands and results
 
-Every command below starts with `python3 -m dlc COMMAND PROJECT BEHAVIOR`. Use `--help` for exact options. Read `status` and `history` before a handoff. Supply the returned **version** verbatim as `--expect VERSION` on every subsequent operation except those reads. Each change returns a new version. A stale version, duplicate completion or wrong phase fails closed. Do not automate a blind retry with a fresh version.
+Each repair command below starts with `python3 -m dlc COMMAND PROJECT BEHAVIOR`. Use `--help` for exact options. Read `status` and `history` before a handoff. Supply the returned **version** verbatim as `--expect VERSION` on every subsequent operation except those reads. Each change returns a new version. A stale version, duplicate completion or wrong phase fails closed. Do not automate a blind retry with a fresh version.
 
 | Command | Additional arguments | Effect |
 | --- | --- | --- |
@@ -190,9 +270,16 @@ python3 -B -m unittest discover -v
 python3 -B -m tests.benchmark --samples 30
 ```
 
-The benchmark runs fresh CLI processes and the generated hook through a shell. It pairs the same one-file editor and two Python checks with and without supervision. Direct runs start with the file already available. Supervised runs include ledger operations, scratch creation, process management, Git replay, checks, evidence and cleanup. Registration, model time and queueing are excluded. Overhead is measured per pair.
+The speed trial counts real command starts in a separate file and measures four fresh task requests per pass. One Linux arm64 run with Python 3.12.3 produced these observations. They include CLI startup and validation and exclude plan registration. The existing-work trial changes a fixture filename after the baseline.
 
-One local run of 30 pairs on Linux arm64, Python 3.12.3 and Git 2.43.0 produced the following medians and nearest-rank p95 values. Small samples on this fixture are directional.
+| Trial | Cold launches | Repeat launches | Cold ms | Repeat ms |
+| --- | ---: | ---: | ---: | ---: |
+| New flow | 4 | 0 | 676.56 | 258.99 |
+| Existing baseline | 4 | 0 | 657.01 | 243.67 |
+
+These are individual local observations. The separate repair benchmark runs fresh CLI processes and the generated hook through a shell. It pairs the same one-file editor and two Python checks with and without supervision. Direct runs start with the file already available. Supervised runs include ledger operations, scratch creation, process management, Git replay, checks, evidence and cleanup. Registration, model time and queueing are excluded. Overhead is measured per pair.
+
+An earlier v1.3 run of 30 pairs on Linux arm64, Python 3.12.3 and Git 2.43.0 produced these medians and nearest-rank p95 values. Small samples on this fixture are directional.
 
 | Operation | p50 ms | p95 ms |
 | --- | ---: | ---: |

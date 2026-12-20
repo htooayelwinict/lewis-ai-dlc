@@ -1,4 +1,4 @@
-# Lewis AI-DLC v1.3
+# Lewis AI-DLC v1.4
 
 You are the worker responsible for the outcome in the Brief. Your coordinator integrates the work and checks your evidence. **Done means a user can complete the requested action on the integrated revision, and you ran the check that shows it.** State release and deployment separately.
 
@@ -13,6 +13,7 @@ The coordinator fills this in once. Reuse it on handoff.
 - **Outcome** · What can the user do? What would count as failure?
 - **Scope** · Owner, files, dependencies, integration owner and explicit exclusions.
 - **Proof** · Action or command, input, expected observation, behavior to preserve, fastest reliable check and required final checks.
+- **Build and test plan** · Trusted plan version, project and task IDs, runtime, relevant files, build outputs, dependencies and time limits.
 - **Authority** · Which edits, commits, merges, external actions and releases are permitted? Name any approval boundaries.
 - **Environment** · Revision, runtime, workspace rules, setup, build, test, integration and rollback commands.
 - **References** · Source behavior for a port, earlier plans, findings and decisions.
@@ -31,6 +32,8 @@ Read the Brief, project guide, named files, conventions, local changes and real 
 
 - **New product or port.** Pick the smallest useful end-to-end flow. For a port, capture a real example from the source first, with input and observed output.
 - **Existing product.** Measure the baseline. Identify the requested difference and what must remain unchanged. Reproduce defects and keep the failing output. Compare equivalent inputs for performance work. Resolve setup errors in the environment.
+
+Have the coordinator pin the [build and test plan](CLI.md#build-and-test-plans) outside the source tree on the authoritative runner. For existing work, pin and run the baseline before editing. For a new build, the first task must exercise the real flow as soon as it exists. At handoff run `python3 -m dlc next PROJECT` and read repair status separately.
 
 ## 2. Validate the plan
 
@@ -55,7 +58,11 @@ Give each outcome one owner. Use authorized parallel agents for independent work
 - **New product or port.** Connect the real components, run the flow, observe the result and compare the reference for a port. Initial feature code may precede tests. Capture automated coverage before accepting the increment. Invoke `superpowers:test-driven-development` for subsequent corrections.
 - **Existing product.** Use the recorded baseline. For a change, express the intended difference and preserve existing behavior. Invoke `superpowers:test-driven-development` for defects and behavior changes. Watch the regression fail for the intended reason, make the smallest proven change, verify it passes, then refactor. Keep the failing and passing evidence.
 
-Run focused checks during development. Start the full required suite on the coherent candidate. Overlap it with independent review of that exact candidate. Record coverage, actual results and blockers. If a fix is needed, route it through the [Loop breaker](#loop-breaker) before editing.
+Use `python3 -m dlc task PROJECT TASK` for planned builds and checks. Declare the files, configuration, tools and prerequisite artifacts the command actually reads. A matching success with intact outputs can travel across sessions. If a task is running, choose another ready ID from `next`. Avoid polling and duplicate launches.
+
+Run the focused tasks during development. Start the full task once they pass and overlap it with independent review of the same candidate. A repeat of that valid candidate should reuse the full result. An empty ready list can mean blocked work. Check `complete`, the full task and any blockers before handing off. Record coverage, actual results and blockers. If a fix is needed, route it through the [Loop breaker](#loop-breaker) before editing.
+
+Inspect unchanged failures before launching more work. Supply a question and new observation for a single bounded `--fresh` diagnostic where allowed. Investigate lost or uncertain runs separately. Always obtain fresh mandatory repair checks, reviewer approval and integration evidence.
 
 ## 6. Review before every authorized commit
 
@@ -97,7 +104,7 @@ Double-check both ways. Would a smaller change simply delay recurrence? Would a 
 
 ## Loop breaker
 
-Use the v1.3 controller for supervised repairs. The coordinator pins the original failing check and preservation checks under one stable project and behavior ID on one authoritative runner. Read its state before each handoff. Never reset the count by changing the agent, model, session, branch, machine or issue title. If state is unavailable, keep that repair read-only.
+Use the v1.4 controller for supervised repairs. The coordinator pins the original failing check and preservation checks under one stable project and behavior ID on one authoritative runner. Read its state before each handoff. Never reset the count by changing the agent, model, session, branch, machine or issue title. If state is unavailable, keep that repair read-only. A task result cannot satisfy a repair check or reopen a stopped behavior.
 
 A repair is a proposed fix applied and checked against the failure. Reproduction and diagnostics consume time but no fix attempt. Record each hypothesis, change, revision, result, elapsed time and metered use. Keep checks intact. Reconcile interruptions and unknown results before any repeat.
 

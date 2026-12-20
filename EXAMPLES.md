@@ -1,4 +1,4 @@
-# Lewis AI-DLC v1.3 · Worked examples
+# Lewis AI-DLC v1.4 · Worked examples
 
 These fictional examples show how to apply the [agent template](WORKFLOW.md). The expected outcomes are acceptance criteria. The [controller reference](CLI.md) covers supervised runs.
 
@@ -16,6 +16,8 @@ These fictional examples show how to apply the [agent template](WORKFLOW.md). Th
 | Report to | Give the integrator a link to the task record with the restart result and outstanding checks. |
 
 Connect the editor, save operation and storage before polishing the toolbar. Restart the application to rule out an in-memory result. Once the flow works, automate the restart check. Run the required suite while a reviewer examines the same change.
+
+Run `python3 -B -m tests.speed_demo` from the controller checkout. The first task saves a draft and reads it in a fresh process. A build compiles the app. A focused check exercises that artifact, then the full task tries multiple drafts. The second pass counts actual task starts in a separate log. Expect four starts followed by zero.
 
 **Port variant.** Save the same draft in the original app and compare the reopened text in the target app. Keep the original result as the reference.
 
@@ -41,6 +43,12 @@ If the replacement fails, leave the issue open. Report the failing input, observ
 3. Use `superpowers:test-driven-development` to capture the duplicate and preserve two legitimate edits. The [CLI walkthrough](CLI.md) exercises a small, deterministic version of these checks.
 4. Use `superpowers:requesting-code-review` and `code-review` on the candidate. With `superpowers:receiving-code-review`, check a reviewer's claim that a different draft with the same version could be dropped. The preservation check must retain both drafts.
 5. Use `superpowers:verification-before-completion` to confirm the integrated result. For a real app, replay a lost acknowledgement and reopen both drafts. The small controller fixture alone cannot prove persistence in that app.
+
+## Handoff during an existing change
+
+Try `python3 -B -m tests.speed_demo --existing`. The runner pins and measures the original source before the fixture changes its storage filename. The next worker keeps the original baseline, along with any still-valid build and check results. Renaming a baseline input after that measurement does not prevent the coordinator from revising a later focused task.
+
+For a larger plan, imagine two focused checks named `storage` and `display`. While one worker runs `storage`, another can take `display` from `next`. If the storage input changes during execution, inspect the stale run. A genuinely new input has its own identity. Restoring the exact earlier bytes permits one documented diagnostic on that identity. If the supervisor was lost, investigate the unknown outcome first. The full task stays blocked until both focused checks pass.
 
 ## Quick checks for the person coordinating
 
