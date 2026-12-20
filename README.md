@@ -8,6 +8,8 @@ Lewis AI-DLC helps coding agents deliver verified changes quickly. Version 1.3 c
 
 ## Try it locally
 
+Use **controller v1.3.1** for this workflow. It fixes repeated process cleanup that could stop registration on macOS. The worker prompt, practices and repair history format are unchanged.
+
 Use a trusted checkout with Git and Python 3.11+ on Linux or a compatible Python 3.13+ on macOS. From the repository root, run `python3 -B -m unittest discover -v` to exercise the offline controls. The [walkthrough](CLI.md#try-the-complete-local-fixture) creates a disposable project and shows a failed fix, a handoff and a verified patch. It needs no model account.
 
 ## Start with the outcome

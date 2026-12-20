@@ -1,6 +1,7 @@
 """Bounded POSIX process groups, separate evidence streams and Codex JSONL metering."""
 
 import contextlib
+import errno
 import json
 import os
 import selectors
@@ -70,64 +71,126 @@ def kill_group(pid):
         os.killpg(pid, signal.SIGKILL)
 
 
+def _stop_helper(pid):
+    with contextlib.suppress(ProcessLookupError):
+        os.kill(pid, signal.SIGKILL)
+
+
 @contextlib.contextmanager
-def watched_group(deadline):
-    """Create the group before exec. The watcher inherits the lease and owns the group."""
-    owner, guard = socket.socketpair()
-    with owner, guard:
-        watcher = os.fork()
-        if watcher == 0:
+def _helper(ready_by, run, *args):
+    """Keep a direct child and its private socket until the owner finishes."""
+    owner, peer = socket.socketpair()
+    with owner, peer:
+        pid = os.fork()
+        if pid == 0:
             try:
                 owner.close()
                 os.setpgid(0, 0)
-                try:
-                    guard.settimeout(left(deadline))
-                    guard.sendall(b"R")
-                    guard.recv(1)  # EOF if the supervisor dies, even inside Popen.
-                finally:
-                    kill_group(os.getpid())
+                peer.sendall(b"R")
+                run(peer, *args)
             finally:
                 os._exit(0)
         armed = False
         try:
-            guard.close()
-            owner.settimeout(min(1, left(deadline)))
+            peer.close()
+            owner.settimeout(left(ready_by))
             require(owner.recv(1) == b"R", "cleanup watcher failed to start")
             armed = True
-            left(deadline)
-            yield watcher
+            yield pid, owner
         finally:
-            if armed:
-                kill_group(watcher)
-            else:
-                with contextlib.suppress(ProcessLookupError):
-                    os.kill(watcher, signal.SIGKILL)
+            if not armed:
+                _stop_helper(pid)
+            owner.close()
             end = time.monotonic() + 1
-            while not os.waitpid(watcher, os.WNOHANG)[0]:
-                require(time.monotonic() < end, "cleanup watcher did not exit")
+            while not os.waitpid(pid, os.WNOHANG)[0]:
+                require(time.monotonic() < end, "cleanup helper did not exit")
                 time.sleep(0.001)
 
 
+def _lead(peer):
+    # Both the supervisor and the watchdog hold the other end. EOF protects
+    # the group even if both die during a handoff, including inside Popen.
+    try:
+        peer.recv(1)
+    finally:
+        kill_group(os.getpid())
+
+
+def _watch(peer, pgid, deadline):
+    # This process lives outside the target group so it can report success.
+    remaining = deadline - time.monotonic()
+    if remaining > 0:
+        peer.settimeout(remaining)
+        try:
+            if peer.recv(1) == b"S":  # The supervisor will stop the group.
+                return
+        except (TimeoutError, ConnectionResetError):
+            pass
+    try:
+        os.killpg(pgid, signal.SIGKILL)
+    except PermissionError:
+        peer.sendall(b"P")
+    except ProcessLookupError:
+        return
+    else:
+        peer.sendall(b"K")
+
+
 @contextlib.contextmanager
+def watched_group(deadline):
+    """Reserve the group leader until the watchdog and all signalling finish."""
+    ready_by = min(deadline, time.monotonic() + 1)
+    with (_helper(ready_by, _lead) as (pgid, _),
+          _helper(ready_by, _watch, pgid, deadline) as (watcher, control)):
+        try:
+            left(deadline)
+            yield pgid
+        finally:
+            # Only a receipt sent after killpg succeeded transfers cleanup.
+            # EOF, including a lost watchdog, leaves it with the supervisor.
+            control.settimeout(0.05)
+            receipt = b""
+            try:
+                if time.monotonic() < deadline:
+                    with contextlib.suppress(BrokenPipeError, ConnectionResetError):
+                        control.sendall(b"S")
+                receipt = control.recv(1)
+            except ConnectionResetError:
+                pass
+            except TimeoutError:
+                _stop_helper(watcher)
+            if receipt != b"K":
+                kill_group(pgid)
+            if receipt == b"P":
+                raise PermissionError(errno.EPERM, "watcher denied permission to stop group")
+
+
 def group(argv, cwd, env, deadline, *, on_launch=None):
+    return _group(argv, cwd, env, deadline, on_launch, contextlib.ExitStack())
+
+
+@contextlib.contextmanager
+def _group(argv, cwd, env, deadline, on_launch, watch):
     check_platform()
     left(deadline)
-    with watched_group(deadline) as pgid:
-        # The watcher is ready. Popen may start a child even if it never returns.
-        if on_launch is not None:
-            on_launch(possible=True)
-        try:
-            child = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
-                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, process_group=pgid)
-        except OSError as exc:
-            # Only a path-specific exec/chdir failure proves the editor never ran.
-            if on_launch is not None and exc.filename is not None and not isinstance(exc, InterruptedError):
-                on_launch(possible=False)
-            raise
-        try:
+    child = None
+    try:
+        with watch:
+            pgid = watch.enter_context(watched_group(deadline))
+            # The watcher is ready. Popen may start a child even if it never returns.
+            if on_launch is not None:
+                on_launch(possible=True)
+            try:
+                child = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+                                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, process_group=pgid)
+            except OSError as exc:
+                # Only a path-specific exec/chdir failure proves the editor never ran.
+                if on_launch is not None and exc.filename is not None and not isinstance(exc, InterruptedError):
+                    on_launch(possible=False)
+                raise
             yield child, pgid
-        finally:
-            kill_group(pgid)
+    finally:
+        if child is not None:
             child.stdout.close()
             child.stderr.close()
             child.wait(timeout=1)
@@ -136,8 +199,9 @@ def group(argv, cwd, env, deadline, *, on_launch=None):
 def execute(argv, cwd, env, deadline, evidence, name, logs, meter=None, *, on_launch=None):
     """Keep the leader unreaped through cleanup, even if a descendant holds a pipe."""
     data = {"out": bytearray(), "err": bytearray()}
+    watch = contextlib.ExitStack()
     try:
-        with (group(argv, cwd, env, deadline, on_launch=on_launch) as (proc, pgid),
+        with (_group(argv, cwd, env, deadline, on_launch, watch) as (proc, _),
               selectors.DefaultSelector() as selector):
             selector.register(proc.stdout, selectors.EVENT_READ, "out")
             selector.register(proc.stderr, selectors.EVENT_READ, "err")
@@ -157,7 +221,9 @@ def execute(argv, cwd, env, deadline, evidence, name, logs, meter=None, *, on_la
                 if not ended:
                     ended = os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
                     if ended:
-                        kill_group(pgid)
+                        # Stop descendants now, then drain both pipes. Closing
+                        # the stack consumes the same cleanup used on errors.
+                        watch.close()
         left(deadline)
         return proc.returncode
     finally:
