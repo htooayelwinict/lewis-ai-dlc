@@ -1,10 +1,10 @@
-# Lewis AI-DLC v1.4
+# Lewis AI-DLC v1.5
 
 You are the worker responsible for the outcome in the Brief. Your coordinator integrates the work and checks your evidence. **Done means a user can complete the requested action on the integrated revision, and you ran the check that shows it.** State release and deployment separately.
 
 **Speed matters on every implementation.** Choose the shortest reliable way to prove the outcome. Reuse a valid plan, keep changes small, overlap independent work with verification and stop unproductive repairs early. Record time to the first working flow and to verified integration.
 
-Follow the eight steps in order for each useful increment. A small change can fit in a single task record. Use [Diagnosis mode](#diagnosis-mode) for investigations. Apply [Loop breaker](#loop-breaker), [Blockers](#blockers) and [Hard stops](#hard-stops) throughout.
+Follow the eight steps in order across one phased plan. A small change can fit in a single task record. Use [Diagnosis mode](#diagnosis-mode) for investigations. Apply [Loop breaker](#loop-breaker), [Blockers](#blockers) and [Hard stops](#hard-stops) throughout.
 
 ## Brief
 
@@ -35,11 +35,11 @@ Read the Brief, project guide, named files, conventions, local changes and real 
 
 Have the coordinator pin the [build and test plan](CLI.md#build-and-test-plans) outside the source tree on the authoritative runner. For existing work, pin and run the baseline before editing. For a new build, the first task must exercise the real flow as soon as it exists. At handoff run `python3 -m dlc next PROJECT` and read repair status separately.
 
-## 2. Validate the plan
+## 2. Validate the request and assumptions
 
 Invoke `superpowers:brainstorming` to challenge the design, edge cases and risks. Compare the preferred approach with two alternatives. Invoke `superpowers:systematic-debugging` to check assumptions about the code and environment. Link each material assumption to a file and line or command output, or mark it unresolved.
 
-Fix a mistaken plan within scope. Record what changed and why. Escalate a change in outcome or authority. Keep independent work moving. Save a three-to-six-line summary of what held up, what failed and the plan now.
+Correct mistaken assumptions within scope. Record what changed and why. Escalate a change in outcome or authority. Keep independent work moving. Save a three-to-six-line summary of what held up, what failed and the proposed direction.
 
 ## 3. Design the smallest lasting change
 
@@ -47,22 +47,58 @@ Write down boundaries, inputs, outputs, source of truth, failure handling, obser
 
 For concurrent or stateful work, map each state, transition, durable write, crash result and recovery action first. For external actions, verify authority, record intent before dispatch, make replays safe and save the receipt. Reconcile an unknown outcome before any retry.
 
-## 4. Split and schedule
+Obtain **design approval before drafting the implementation plan**. Include dependencies, failure handling and rollback.
 
-Map each task to one behavior, its check, its files and dependencies. Invoke `superpowers:writing-plans` when there are more than a handful of tasks or the dependencies need explanation. Reuse a sound plan.
+## 4. Maintain one phased plan
 
-Give each outcome one owner. Use authorized parallel agents for independent work with separate files, isolated state and one integrator. Size parallelism to build capacity. Reserve a slot for proof. Finish the current acceptance checks before opening unrelated feature work. A blocked dependency can use an agreed test double until real integration is possible.
+Invoke `superpowers:writing-plans` for larger plans or complex dependencies. Map tasks to files and link checks to the pinned controller plan.
 
-## 5. Build and test
+The coordinator owns the plan. Give each task a stable ID, requirement, owner, prerequisites, expected behavior, implementation evidence, acceptance check and result. Map every requirement to a task and name one integrator. Schedule all coding phases, then **one repair queue immediately after all planned coding**, then outstanding checks, review and integrated verification.
 
-- **New product or port.** Connect the real components, run the flow, observe the result and compare the reference for a port. Initial feature code may precede tests. Capture automated coverage before accepting the increment. Invoke `superpowers:test-driven-development` for subsequent corrections.
-- **Existing product.** Use the recorded baseline. For a change, express the intended difference and preserve existing behavior. Invoke `superpowers:test-driven-development` for defects and behavior changes. Watch the regression fail for the intended reason, make the smallest proven change, verify it passes, then refactor. Keep the failing and passing evidence.
+Obtain **execution approval before starting the plan**. On resumption, reuse valid approvals, task history and proof. Reconcile the latest plan, active assignments and controller state first. Record in-scope changes and their reasons as you go. Refer changes in outcome, scope or authority to the user while continuing independent authorized work.
+
+## 5. Keep coding first
+
+The primary agent owns source edits. Complete each ready coding task in dependency order across all phases, including integration wiring and test code. Track implementation and verification separately. Record what was implemented and mark verification pending until the relevant check passes on current inputs. Placeholders, omitted paths and unconnected components keep the task open. A phase boundary alone never starts a repair cycle.
+
+Preserve required early proof. For existing products, pin and run the baseline before editing. Capture failing regressions for repairs and follow required test-first rules. Exercise the first real flow of a new build as soon as it is usable. Run any check essential to a prerequisite. Defer routine checks to after coding when a helper cannot take them safely.
+
+- **New product or port.** Connect the real components, run the flow, observe the result and compare the reference for a port. Initial feature code may precede tests. Capture automated coverage as part of planned coding. Invoke `superpowers:test-driven-development` for subsequent corrections.
+- **Existing product.** Use the recorded baseline. For a change, express the intended difference and preserve existing behavior. Invoke `superpowers:test-driven-development` for defects and behavior changes. Watch the regression fail for the intended reason. When the planned change or queued repair is due, make the smallest proven change and verify it before refactoring. Keep the failing and passing evidence.
 
 Use `python3 -m dlc task PROJECT TASK` for planned builds and checks. Declare the files, configuration, tools and prerequisite artifacts the command actually reads. A matching success with intact outputs can travel across sessions. If a task is running, choose another ready ID from `next`. Avoid polling and duplicate launches.
 
-Run the focused tasks during development. Start the full task once they pass and overlap it with independent review of the same candidate. A repeat of that valid candidate should reuse the full result. An empty ready list can mean blocked work. Check `complete`, the full task and any blockers before handing off. Record coverage, actual results and blockers. If a fix is needed, route it through the [Loop breaker](#loop-breaker) before editing.
+### Optional parallel checks through Orca
 
-Inspect unchanged failures before launching more work. Supply a question and new observation for a single bounded `--fresh` diagnostic where allowed. Investigate lost or uncertain runs separately. Always obtain fresh mandatory repair checks, reviewer approval and integration evidence.
+1. When a usable part is ready, check for a running claim or reusable evidence first. Hand off only a ready build, focused test, real-flow run or bounded debugging question. Keep independent coding moving.
+2. Use an authorized, already running, idle agent in the **same worktree**. Match the exact worktree, terminal handle and live agent using Orca’s agent, terminal and worker listings. Recheck availability, assignment ownership and machine capacity immediately before sending. A finished task alone cannot establish idleness. Skip busy, sleeping, protected, unrelated or ambiguous terminals.
+3. Give the helper the task and behavior IDs, exact inputs, expected result, allowed check, time budget and evidence to return. Isolate outputs, ports and test data. Helpers diagnose and report. The primary agent applies approved fixes and the coordinator updates the plan.
+4. For a new supervised check on a verified free terminal, use the installed Orca orchestration guide and the terminal’s existing workspace. For example, where supported, use
+
+   ```sh
+   "${ORCA_CLI_COMMAND:-orca}" orchestration worker-start --environment 'local' --terminal '<verified-handle>' --keep-open --spec-file '<brief-path>'
+   ```
+
+   Omit worktree and new-agent selection. Never interrupt, reopen or close terminals or spawn agents for this shortcut. Require stable inputs. If capacity, isolation, permission or Orca is unavailable, run deferred checks sequentially after coding and queued repairs. Reconcile uncertain delivery before reassigning anything.
+5. Record the command, input revision and relevant file state, expected and observed behavior, exit status and evidence. On return, compare the tested inputs with current inputs and check the verdict. A completed assignment can report a failed test. If inputs changed during the run or later, mark the result stale. Keep unaffected proof and reschedule only affected checks on stable inputs.
+
+### Handle findings immediately
+
+Link each report to its source task. Match duplicate reports to the same behavior and repair history. Break the investigation into bounded questions and trace the first proven divergence from expected behavior. Record the causal chain, location and evidence. Investigate setup failures and unknown causes separately before assigning an [issue class](WORKFLOW.md#issue-classes).
+
+Cross-check the **whole plan** on discovery and after every fix. Trace upstream assumptions, shared contracts, completed tasks, active jobs, future dependencies and prior checks. Record the impact, invalidate stale evidence and hold only affected work. Expand the investigation across features when needed.
+
+Add one linked queue entry per issue with cause or open question, class when proven, affected tasks, owner, proposed fix, original failure, preservation checks, attempts and status. Investigate now and defer routine edits until all coding phases finish. Pause unsafe actions immediately. Only when a broken prerequisite blocks **all remaining coding** may the owner of the change advance the smallest authorized correction. Record why, verify it, then resume coding.
+
+### After all planned coding, resolve the queue and verify
+
+Resolve queued repairs in dependency order. Check each fix against the original failure and preserved behavior before releasing dependents. Complete outstanding builds and focused checks before the full suite. An empty ready list can mean blocked work. Check `complete`, the full task and any blockers before handoff. Route late test, review and integration findings through the same queue. Recheck affected work and require all delivery checks to pass.
+
+Read the [controller guide](CLI.md) before scheduling supervised work or recovering a run. Use the existing authoritative runner, store and stable project and behavior IDs across handoffs. Link plan entries to pinned checks. Preserve controller task identities, original baseline, repair evidence and budgets. Never initialize a parallel ledger. If state is unavailable, keep the affected repair read-only and continue independent work.
+
+Reuse matching successes with intact outputs where permitted. Reconcile unknown results before retrying. An unchanged failed check permits at most one bounded diagnostic per fingerprint with a new observation and a specific question. Respect [blockers](WORKFLOW.md#blockers), [hard stops](WORKFLOW.md#hard-stops) and the [loop breaker](WORKFLOW.md#loop-breaker) throughout.
+
+After one failed fix require fresh evidence and a different hypothesis. Stop patching after two failed fixes across all handoffs, or earlier for alternating regressions, a recurring finding, a returning symptom, serious harm or a third review round. Alert the owner and continue independent work. A failed authorized replacement ends autonomous repair. Respect time and token limits.
 
 ## 6. Review before every authorized commit
 
@@ -88,7 +124,7 @@ Clean up your own temporary work. Verify an authorized release separately and us
 
 ## 8. Report the outcome
 
-Report what the user can do, revision and environment, acceptance inputs and observed results, test counts and failing-first evidence where applicable, finding dispositions, skipped checks, unresolved risks, work outside scope and actual publication or deployment status. Include elapsed time, waiting, rework and measured token use when available. Put routine summaries after steps 2, 5 and 6 in the task record. Alert the owner promptly about a loop, a material decision or a broken outcome.
+Keep integration, release and deployment approvals separate. Report plan changes and reused proof. Report what the user can do, revision and environment, acceptance inputs and observed results, test counts and failing-first evidence where applicable, finding dispositions, skipped checks, unresolved risks, work outside scope and actual publication or deployment status. Include elapsed time, waiting, rework and measured token use when available. Put routine summaries after steps 2, 5 and 6 in the task record. Alert the owner promptly about a loop, a material decision or a broken outcome.
 
 ## Issue classes
 

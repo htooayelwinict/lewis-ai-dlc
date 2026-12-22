@@ -1,6 +1,8 @@
-# Lewis AI-DLC v1.4 · Worked examples
+# Lewis AI-DLC v1.5 · Worked examples
 
 These fictional examples show how to apply the [agent template](WORKFLOW.md). The expected outcomes are acceptance criteria. The [controller reference](CLI.md) covers supervised runs.
+
+In both paths, agree on the design before writing the phased plan and obtain execution approval before starting it.
 
 ## New product · Save and reopen a draft
 
@@ -15,7 +17,7 @@ These fictional examples show how to apply the [agent template](WORKFLOW.md). Th
 | History | New flow. No failed repairs. |
 | Report to | Give the integrator a link to the task record with the restart result and outstanding checks. |
 
-Connect the editor, save operation and storage before polishing the toolbar. Restart the application to rule out an in-memory result. Once the flow works, automate the restart check. Run the required suite while a reviewer examines the same change.
+Connect the editor, save operation and storage before polishing the toolbar. Restart the application to rule out an in-memory result. Once the flow works, automate the restart check. Finish all planned coding and resolve the queue before outstanding focused checks and the full suite. Obtain both reviews on the same staged change.
 
 Run `python3 -B -m tests.speed_demo` from the controller checkout. The first task saves a draft and reads it in a fresh process. A build compiles the app. A focused check exercises that artifact, then the full task tries multiple drafts. The second pass counts actual task starts in a separate log. Expect four starts followed by zero.
 
@@ -48,7 +50,7 @@ If the replacement fails, leave the issue open. Report the failing input, observ
 
 Try `python3 -B -m tests.speed_demo --existing`. The runner pins and measures the original source before the fixture changes its storage filename. The next worker keeps the original baseline, along with any still-valid build and check results. Renaming a baseline input after that measurement does not prevent the coordinator from revising a later focused task.
 
-For a larger plan, imagine two focused checks named `storage` and `display`. While one worker runs `storage`, another can take `display` from `next`. If the storage input changes during execution, inspect the stale run. A genuinely new input has its own identity. Restoring the exact earlier bytes permits one documented diagnostic on that identity. If the supervisor was lost, investigate the unknown outcome first. The full task stays blocked until both focused checks pass.
+For a larger plan, imagine two focused checks named `storage` and `display`. With eligible idle Orca agents and isolated outputs, these can overlap on stable inputs. Otherwise run them sequentially after coding and repairs. If the storage input changes during execution, inspect the stale run. A genuinely new input has its own identity. Restoring the exact earlier bytes permits one documented diagnostic on that identity. If the supervisor was lost, investigate the unknown outcome first. The full task stays blocked until both focused checks pass.
 
 ## Quick checks for the person coordinating
 
@@ -56,3 +58,13 @@ For a larger plan, imagine two focused checks named `storage` and `display`. Whi
 - A test runner that also times out on the unchanged baseline needs environment diagnosis. That result alone cannot justify a product rewrite.
 - A new model, session, branch or issue title inherits the same unresolved behavior and repair history.
 - A changed integration base needs fresh verification. Preserve the earlier evidence for comparison.
+
+## Five scheduling decisions
+
+| Situation | Coordinator decision |
+| --- | --- |
+| Storage fails during phase one and the final review later finds a display defect. | Trace the storage failure now. Keep independent display and test coding moving through the last phase. Resolve storage in the single queue, then reopen that queue for the review finding. Reconcile dependencies and rerun affected checks before delivery. |
+| The only terminal has finished a job but its live assignment is unclear. | Leave it untouched. Keep coding and run routine checks sequentially after the queue. |
+| Two reports describe the same dropped draft and a build used a changed schema. | Link both reports to the same behavior and history. Invalidate the build and dependent evidence, retain unrelated proof and check live claims before rescheduling on stable inputs. |
+| A broken schema blocks the editor but toolbar work remains. | Finish the toolbar first. Only if every remaining coding task is blocked, document why and advance just the authorized schema prerequisite. Verify the failure and preserved cases, reconcile the plan and resume coding. |
+| A successor inherits a failed fix and an interrupted task. | Recover the original record and investigate the unknown result without replaying it. Require fresh evidence and a different hypothesis for a second fix. Stop after its failure or any earlier loop trigger. |

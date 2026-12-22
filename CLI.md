@@ -1,5 +1,7 @@
 # Lewis AI-DLC v1.4 controller
 
+The [v1.5 workflow](WORKFLOW.md) coordinates approvals, phased coding, optional Orca checks and the repair queue. These scheduling decisions belong to agents. Keep the existing controller and state when upgrading from v1.4.
+
 Run `python3 -m dlc` from a **trusted copy of this controller**. The runner owns the repair record, launches one editor, checks the actual changes and exports a verified Git patch. It never commits, pushes, opens a port or updates the active worktree.
 
 Use Git and Python 3.11+ on Linux, or Python 3.13+ on macOS with POSIX `waitid`, `WNOWAIT`, process groups and `flock`. There are no Python package dependencies. Check `python3 --version` in the same shell that will run the tests. On macOS, an older system Python may lack the required APIs. Put the compatible interpreter first on the test shell's `PATH` so the fixtures use it too. Keep the temporary directory and controller state outside Git worktrees.
@@ -66,7 +68,7 @@ python3 -m dlc register demo/notes save-once --repo "$HOME/src/notes" \
   --preserve edits="$HOME/checks/edits.py" --seconds 180 --wall 720
 ```
 
-Supply one or more unique `--preserve NAME=FILE` arguments. Reserve `original` and `coding` for the controller. Each file is a standalone UTF-8 Python program up to 64 KiB. The runner executes the stored source via `python3 -I -B -c` in the candidate directory, with an isolated home. Use relative paths, explicit imports or subprocesses. Read the behavior independently. Keep tests and expectations outside editable code. A check must leave the tree unchanged. Exit **0** for pass, **10** for an observed product mismatch, anything else for a broken check. See [original](tests/fixtures/original.py) and [preserved](tests/fixtures/preserve.py).
+Supply one or more unique `--preserve NAME=FILE` arguments. Reserve `original` and `coding` for the controller. Each file is a standalone UTF-8 Python program up to 64 KiB. The runner executes the stored source via `python3 -I -B -c` in the candidate directory, with an isolated home. Use relative paths, explicit imports or subprocesses. Read the behavior independently. Keep tests and expectations outside editable code. A check must leave the tree unchanged. Exit **0** for pass, **10** for an observed product mismatch, anything else for a broken check. See [original](https://github.com/htooayelwinict/lewis-ai-dlc/blob/v1.5/tests/fixtures/original.py) and [preserved](https://github.com/htooayelwinict/lewis-ai-dlc/blob/v1.5/tests/fixtures/preserve.py).
 
 ### Orca and handoffs
 
@@ -222,13 +224,13 @@ python3 -m dlc codex demo/notes save-once --expect "$version" --by editor \
   --prompt "Fix duplicate saves without dropping separate edits."
 ```
 
-The launcher uses [noninteractive Codex](https://developers.openai.com/codex/noninteractive/) with JSONL, ephemeral sessions, workspace-write, subagents disabled and no Git requirement in scratch. Use a build supporting the flags in [the launcher](dlc/runner.py). Local flag checks used Codex CLI 0.179.0. Provide any required authentication through the approved profile. The controller strips inherited environment secrets. Model use can require network and incur costs. The hook itself makes no network or model calls.
+The launcher uses [noninteractive Codex](https://developers.openai.com/codex/noninteractive/) with JSONL, ephemeral sessions, workspace-write, subagents disabled and no Git requirement in scratch. Use a build supporting the flags in [the launcher](https://github.com/htooayelwinict/lewis-ai-dlc/blob/v1.5/dlc/runner.py). Local flag checks used Codex CLI 0.179.0. Provide any required authentication through the approved profile. The controller strips inherited environment secrets. Model use can require network and incur costs. The hook itself makes no network or model calls.
 
 `hook-config` emits one synchronous catch-all `PreToolUse` handler. The runner supplies `DLC_PROJECT`, `DLC_BEHAVIOR` and `DLC_RUN`. The handler validates the live record, lease, deadline and scratch directory before atomically claiming one `apply_patch` call, which can cover multiple files. Shell access is limited to literal `pwd`, `ls`, `ls -l`, `ls -la` and `cat`, `head`, `tail` or `wc -l` with one simple relative file. It denies other local model tools, MCP calls and unrecognized inputs. Direct `hook` reads the same event on stdin. Denials return structured JSON and exit 2 with a reason on stderr. Missing or stale configuration blocks launch. A change without a recorded claim cannot verify.
 
 ## Trusted GitHub merge check
 
-Keep the trusted gate separate from the public [CI workflow](.github/workflows/ci.yml). CI runs this repository's offline tests on a [hosted arm64 runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) with read-only contents access and [pinned checkout](https://github.com/actions/checkout/commit/de0fac2e4500dabe0009e67214ff5f5447ce83dd) without persisted credentials. It never receives the authoritative store or runner secrets.
+Keep the trusted gate separate from the public [CI workflow](https://github.com/htooayelwinict/lewis-ai-dlc/blob/v1.5/.github/workflows/ci.yml). CI runs this repository's offline tests on a [hosted arm64 runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) with read-only contents access and [pinned checkout](https://github.com/actions/checkout/commit/de0fac2e4500dabe0009e67214ff5f5447ce83dd) without persisted credentials. It never receives the authoritative store or runner secrets.
 
 Binding, export and gating check evidence outside the database transaction. Each operation confirms the expected version again before recording or returning a verdict. A concurrent hold or other state change invalidates the pending operation.
 

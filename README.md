@@ -1,10 +1,28 @@
-# Lewis AI-DLC v1.4
+# Lewis AI-DLC v1.5
 
-Lewis AI-DLC helps coding agents deliver verified changes quickly. Version 1.4 adds a [build and test plan](CLI.md#build-and-test-plans) to the local repair controller. It keeps the eight-step Superpowers workflow, [selected research](PRACTICES.md#research-crosswalk) and the two implementation paths from [v1.2](https://github.com/htooayelwinict/lewis-ai-dlc/tree/v1.2).
+Approve the design, then approve execution of one phased plan. Keep coding across phases while investigating findings immediately. Resolve one repair queue after all planned coding. Agents coordinate this schedule using the existing v1.4 controller. [See five scheduling decisions](EXAMPLES.md#five-scheduling-decisions).
 
 **Two failed fixes end the patch cycle.** The controller checks the shared record before launching a repair. A third patch must be refused before it can run. A handoff never resets the count.
 
 [Worker prompt and Brief](WORKFLOW.md) · [Run the controller](CLI.md) · [Engineering practices](PRACTICES.md) · [Worked examples](EXAMPLES.md)
+
+## Install or upgrade
+
+For a portable skill, choose a fresh staging directory and run this in Bash with Git.
+
+```bash
+set -eu
+stage=$(mktemp -d)
+git clone --branch v1.5 --depth 1 https://github.com/htooayelwinict/lewis-ai-dlc.git "$stage/source"
+mkdir "$stage/lewis-ai-dlc"
+cd "$stage/source"
+cp SKILL.md WORKFLOW.md CLI.md PRACTICES.md EXAMPLES.md "$stage/lewis-ai-dlc/"
+printf 'Skill ready in %s/lewis-ai-dlc\n' "$stage"
+```
+
+Inspect the five files and place the entire `lewis-ai-dlc` folder in your agent’s skills directory (for example, `~/.codex/skills/`). For an upgrade, back up the old folder outside discovery, preserve local requirements and replace the folder as a unit. Reload skills and open the workflow through [SKILL.md](SKILL.md). Confirm v1.5, the Brief and both approvals. Restore the backup to roll back. Without skill discovery, give the agent the full workflow directly.
+
+Use the trusted source checkout for the [controller](CLI.md) and offline trials. Existing v1.4 users can keep their controller unchanged. Keep the authoritative runner, store, IDs, pinned baseline, budgets and repair history. Never initialize another ledger for ongoing work. Installation grants no hook trust, remote access or permission to act.
 
 ## Try it locally
 
@@ -20,8 +38,8 @@ Each trial saves and reopens a draft, builds an artifact and checks it. The repe
 ## Start with the outcome
 
 1. Give the worker the [full prompt and completed Brief](WORKFLOW.md#brief). Choose a single user action and the fastest reliable check for its result.
-2. Have the coordinator pin the [trusted plan](CLI.md#build-and-test-plans) with `python3 -m dlc plan`. Use `next PROJECT` to choose ready work, then `task PROJECT TASK` to run it or verify the evidence for reuse.
-3. When a repair is needed, give it a stable behavior ID and fixed checks. Use the [controller](CLI.md) to run the repair. Keep its record across sessions and machines.
+2. Obtain design approval, then prepare the phased plan and obtain execution approval. Have the coordinator pin the [trusted plan](CLI.md#build-and-test-plans) with `python3 -m dlc plan`. Use `next PROJECT` to choose ready work, then `task PROJECT TASK` to run it or verify the evidence for reuse.
+3. Diagnose findings immediately. When a queued repair is due, give it a stable behavior ID and fixed checks. Use the [controller](CLI.md) to run the repair. Keep its record across sessions and machines.
 
 | If you're working on | Start here | Prove it with |
 | --- | --- | --- |
@@ -33,9 +51,9 @@ Each trial saves and reopens a draft, builds an artifact and checks it. The repe
 | Step | What to do | Skill or check |
 | --- | --- | --- |
 | 1 | Understand the request and run the baseline. | Read the Brief, code and runtime. |
-| 2 | Validate the plan, alternatives and cause. | `superpowers:brainstorming` and `superpowers:systematic-debugging` |
-| 3 | Design the smallest lasting change. | Check state, replay, recovery and rollback where relevant. |
-| 4 | Split by dependency and capacity. | `superpowers:writing-plans` for larger plans |
+| 2 | Validate assumptions, alternatives and cause. | `superpowers:brainstorming` and `superpowers:systematic-debugging` |
+| 3 | Obtain approval for the smallest lasting design. | Check state, replay, recovery and rollback where relevant. |
+| 4 | Plan by dependency and obtain execution approval. | `superpowers:writing-plans` for larger plans |
 | 5 | Build and test using the correct path. | `superpowers:test-driven-development` for corrections and existing behavior changes |
 | 6 | Review the staged change before committing. | `superpowers:requesting-code-review`, independent reviewer, `code-review` and `superpowers:receiving-code-review` |
 | 7 | Prove and integrate the result. | `superpowers:verification-before-completion` |
@@ -49,7 +67,7 @@ Use [Superpowers](https://github.com/obra/superpowers) in your agent environment
 | --- | --- |
 | The first fix failed | Write down which assumption failed. A second fix requires new evidence. |
 | The second fix failed, two fixes undo each other, or a review finding recurs | Stop patching. Alert the owner and get an independent diagnosis. |
-| The evidence shows that the design is at fault | Replace the faulty design once within scope and run all affected checks together. |
+| The evidence shows that the design is at fault | With independent confirmation and explicit owner approval, replace the faulty design once within scope and run all affected checks together. |
 | The replacement fails or there is no justified way forward | Escalate the affected issue with its evidence. Continue independent work. |
 
 The limit applies to a proposed fix tested against the failure. Reproducing a bug, inspecting a trace or rerunning a diagnostic does not spend an attempt. A repeated review finding must be recorded under the same identifier.
@@ -75,10 +93,10 @@ The integrated revision passes the real user flow and the required checks. The r
 
 ## Speed on every change
 
-Start with a working flow on new products or a measured baseline on existing work. Run focused tasks while developing. The controller blocks the full task until they pass, then reuses a matching successful result across handoffs. Start independent review alongside that full run. When a task is busy, take another ready task. See [how to compare results](PRACTICES.md#check-whether-the-workflow-is-faster).
+Start with a working flow on new products or a measured baseline on existing work. Keep required early checks. Offer routine checks only to [eligible idle Orca agents](WORKFLOW.md#optional-parallel-checks-through-orca) on stable inputs in the same worktree. Otherwise run them sequentially after coding and queued repairs. Finish focused checks before the full task. Reuse valid task results where allowed and verify integration fresh. See [how to compare results](PRACTICES.md#check-whether-the-workflow-is-faster).
 
 Run `python3 -B -m tests.benchmark --samples 30` for paired measurements of a small edit with and without supervision. See [the benchmark method and results](CLI.md#local-verification-and-timing) for what those timings include.
 
 ## Sources and decisions
 
-[See how the three inputs fit together](PRACTICES.md#what-changed-and-why) and [trace each research practice to its source](PRACTICES.md#research-crosswalk). The two-fix limit is a design choice for this workflow. Measure its effect on your own delivery time and regressions.
+[See how the inputs fit together](PRACTICES.md#what-changed-and-why) and [trace each research practice to its source](PRACTICES.md#research-crosswalk). The two-fix limit is a design choice for this workflow. Measure its effect on your own delivery time and regressions.

@@ -30,3 +30,18 @@ class Guidance(unittest.TestCase):
         self.assertTrue(any(link.hostname.endswith(("aws.amazon.com", "aws.github.io"))
                             or (link.hostname == "github.com" and link.path.startswith(("/aws/", "/awslabs/")))
                             for link in links), "AWS")
+
+    def test_portable_skill(self):
+        files = {"SKILL.md", "WORKFLOW.md", "PRACTICES.md", "EXAMPLES.md", "CLI.md"}
+        for name in sorted(files):
+            source = (ROOT / name).read_text()
+            for link in re.findall(r"\]\(([^)]+)\)", source):
+                target = urlsplit(link)
+                if target.scheme:
+                    continue
+                self.assertIn(target.path or name, files, link)
+                if target.fragment:
+                    headings = re.findall(r"^#+ (.+)$", (ROOT / (target.path or name)).read_text(), re.M)
+                    anchors = {re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-") for h in headings}
+                    self.assertIn(target.fragment, anchors, link)
+        self.assertIn("[workflow](WORKFLOW.md)", (ROOT / "SKILL.md").read_text())
