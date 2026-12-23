@@ -1,4 +1,4 @@
-# Lewis AI-DLC v1.5 · Worked examples
+# Lewis AI-DLC v1.6 · Worked examples
 
 These fictional examples show how to apply the [agent template](WORKFLOW.md). The expected outcomes are acceptance criteria. The [controller reference](CLI.md) covers supervised runs.
 
@@ -17,7 +17,7 @@ In both paths, agree on the design before writing the phased plan and obtain exe
 | History | New flow. No failed repairs. |
 | Report to | Give the integrator a link to the task record with the restart result and outstanding checks. |
 
-Connect the editor, save operation and storage before polishing the toolbar. Restart the application to rule out an in-memory result. Once the flow works, automate the restart check. Finish all planned coding and resolve the queue before outstanding focused checks and the full suite. Obtain both reviews on the same staged change.
+Connect the editor, save operation and storage before polishing the toolbar. Write restart coverage along with the editor. Finish and assemble all planned coding and resolve the queue. Then run the flow, restart to rule out an in-memory result and finish focused checks and the full suite. Obtain both reviews on the same staged change.
 
 Run `python3 -B -m tests.speed_demo` from the controller checkout. The first task saves a draft and reads it in a fresh process. A build compiles the app. A focused check exercises that artifact, then the full task tries multiple drafts. The second pass counts actual task starts in a separate log. Expect four starts followed by zero.
 
@@ -63,8 +63,25 @@ For a larger plan, imagine two focused checks named `storage` and `display`. Wit
 
 | Situation | Coordinator decision |
 | --- | --- |
-| Storage fails during phase one and the final review later finds a display defect. | Trace the storage failure now. Keep independent display and test coding moving through the last phase. Resolve storage in the single queue, then reopen that queue for the review finding. Reconcile dependencies and rerun affected checks before delivery. |
+| Storage fails during phase one and the final review later finds a display defect. | Record the impact now and trace the cause after Type 1 assembly. Keep independent display and test coding moving through the last phase. Resolve storage in the single queue, then reopen that queue for the review finding. Reconcile dependencies and rerun affected checks before delivery. |
 | The only terminal has finished a job but its live assignment is unclear. | Leave it untouched. Keep coding and run routine checks sequentially after the queue. |
 | Two reports describe the same dropped draft and a build used a changed schema. | Link both reports to the same behavior and history. Invalidate the build and dependent evidence, retain unrelated proof and check live claims before rescheduling on stable inputs. |
 | A broken schema blocks the editor but toolbar work remains. | Finish the toolbar first. Only if every remaining coding task is blocked, document why and advance just the authorized schema prerequisite. Verify the failure and preserved cases, reconcile the plan and resume coding. |
 | A successor inherits a failed fix and an interrupted task. | Recover the original record and investigate the unknown result without replaying it. Require fresh evidence and a different hypothesis for a second fix. Stop after its failure or any earlier loop trigger. |
+
+## Type 1 progress
+
+- **Stalled Gmail integration.** Wiring the Gmail search handler to the SDK is a planned milestone. Save `gmail.py#search` and reset only that task's clock. Fifteen active minutes later, try mapping one missing attachment field. At 30 cumulative minutes without movement, save the partial handler and the missing response format. Mark stalled and switch to independent CLI argument handling. A handoff keeps the clock. A new payload example permits one bounded edit.
+- **Status on handoff.** Coding 14/21 written (67%) · 1 in progress · 4 ready · 1 stalled · 1 blocked. Gmail search wired. Attachments await response format. Continuing CLI arguments. Verification deferred · 2 queued findings.
+- **Mixed checklist.** Six checked boxes include a build, a review and unspecified edits. Report the known IDs and unknown scope. Withhold the percentage until the coordinator maps source and wiring to the agreed scope.
+- **Source complete.** Candidate c7 has 21/21 written (100%). One unresolved finding blocks routine verification. After that repair compare the real port flow against the recorded input and output. Independent review, fresh integration and release remain separate.
+
+## Repeat the integrated trial
+
+From a trusted controller checkout run `python3 -B -m unittest -v tests.test_type1`. Each disposable trial hands off a partial task, stalls at 30 active minutes, finishes independent work and assembles a candidate. Expect zero routine starts until the queued duplicate-save repair passes the original and preservation checks. The first port flow compiles declared Python source to temporary bytecode, runs that artifact and compares saved versions 1 and 2 with the reference. Expect five routine starts including the flow and full task. Removing the implementation blocks stale success and reopening it defers dispatch. This fixture cannot establish production speed or authorize release.
+
+### Two changes in one file
+
+Two verified fixes change separate functions in `drafts.py`. The coordinator applies both authorized changes and records the assembly as `c2`. The common reviewer uses [one verification request](CLI.md#verify-assembled-repairs) with `--finding left --finding right`. Both original checks and both preservation checks must pass on that same copy. A missing edit, executable mode mismatch or conflicting change prevents verification. A preservation failure keeps both findings open. Neither outcome permits a third repair.
+
+If only the configuration changes later, reassemble with a new reference. Reuse independent proof for the unchanged toolbar. Request new checks for the affected draft behavior. A prior success note cannot resolve a failing original check.

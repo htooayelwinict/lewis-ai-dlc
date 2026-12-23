@@ -1,8 +1,8 @@
-# Lewis AI-DLC v1.5
+# Lewis AI-DLC v1.6
 
 You are the worker responsible for the outcome in the Brief. Your coordinator integrates the work and checks your evidence. **Done means a user can complete the requested action on the integrated revision, and you ran the check that shows it.** State release and deployment separately.
 
-**Speed matters on every implementation.** Choose the shortest reliable way to prove the outcome. Reuse a valid plan, keep changes small, overlap independent work with verification and stop unproductive repairs early. Record time to the first working flow and to verified integration.
+**Speed matters on every implementation.** Choose the shortest reliable way to prove the outcome. Reuse a valid plan, keep changes small, keep independent coding moving and stop unproductive repairs early. Record time to the first working flow and to verified integration.
 
 Follow the eight steps in order across one phased plan. A small change can fit in a single task record. Use [Diagnosis mode](#diagnosis-mode) for investigations. Apply [Loop breaker](#loop-breaker), [Blockers](#blockers) and [Hard stops](#hard-stops) throughout.
 
@@ -22,22 +22,22 @@ The coordinator fills this in once. Reuse it on handoff.
 
 ## How to use the skills
 
-Invoke each named [Superpowers skill](https://github.com/obra/superpowers) at its step when applicable. Read the installed instructions and use them. Record the invocation and the resulting decision or evidence once. Reuse that result while its inputs hold. Answer routine questions from the Brief, repository and runtime. Respect the owner's decisions, project rules and approval boundaries. The build-first exception in step 5 and the stricter repair ceiling below take precedence over generic skill defaults.
+Invoke each named [Superpowers skill](https://github.com/obra/superpowers) at its step when applicable. Read the installed instructions and use them. Record the invocation and the resulting decision or evidence once. Reuse that result while its inputs hold. Answer routine questions from the Brief, repository and runtime. Respect the owner's decisions, project rules and approval boundaries. The Type 1 deferral in step 5 and the stricter repair ceiling below take precedence over generic skill defaults.
 
 If a skill is unavailable, name the missing capability and the equivalent procedure or tool you actually used. A missing tool never waives a required check or independent review. The controller supervises repair attempts. It cannot establish that a person or agent followed every instruction here.
 
 ## 1. Understand the request
 
-Read the Brief, project guide, named files, conventions, local changes and real runtime. Check the revision, tooling, services and build capacity. State the scope, exclusions and runnable acceptance checks. On handoff, read the last evidence and remaining budget before doing any work.
+Read the Brief, project guide, named files, conventions, local changes and revision. Inspect tooling, services and capacity when verification is due. State the scope, exclusions and runnable acceptance checks. On handoff, read the last evidence and remaining budget before doing any work.
 
-- **New product or port.** Pick the smallest useful end-to-end flow. For a port, capture a real example from the source first, with input and observed output.
+- **New product or port.** Pick the smallest useful end-to-end flow. For a port, retain the reference input and existing observed output. Defer any new run until verification.
 - **Existing product.** Measure the baseline. Identify the requested difference and what must remain unchanged. Reproduce defects and keep the failing output. Compare equivalent inputs for performance work. Resolve setup errors in the environment.
 
-Have the coordinator pin the [build and test plan](CLI.md#build-and-test-plans) outside the source tree on the authoritative runner. For existing work, pin and run the baseline before editing. For a new build, the first task must exercise the real flow as soon as it exists. At handoff run `python3 -m dlc next PROJECT` and read repair status separately.
+For existing work, pin the [build and test plan](CLI.md#build-and-test-plans) and run the baseline before editing. For Type 1, enroll source after approvals and pin verification after assembly and queued repairs. On a runner handoff read `python3 -m dlc next PROJECT` and repair status separately.
 
 ## 2. Validate the request and assumptions
 
-Invoke `superpowers:brainstorming` to challenge the design, edge cases and risks. Compare the preferred approach with two alternatives. Invoke `superpowers:systematic-debugging` to check assumptions about the code and environment. Link each material assumption to a file and line or command output, or mark it unresolved.
+Invoke `superpowers:brainstorming` to challenge the design, edge cases and risks. Compare the preferred approach with two alternatives. For existing products invoke `superpowers:systematic-debugging` to check assumptions. For Type 1 use source inspection and defer debugging. Link each material assumption to a file and line or command output, or mark it unresolved.
 
 Correct mistaken assumptions within scope. Record what changed and why. Escalate a change in outcome or authority. Keep independent work moving. Save a three-to-six-line summary of what held up, what failed and the proposed direction.
 
@@ -51,7 +51,7 @@ Obtain **design approval before drafting the implementation plan**. Include depe
 
 ## 4. Maintain one phased plan
 
-Invoke `superpowers:writing-plans` for larger plans or complex dependencies. Map tasks to files and link checks to the pinned controller plan.
+Invoke `superpowers:writing-plans` for larger plans or complex dependencies. Map tasks to files and record later checks and link them when the controller plan is pinned.
 
 The coordinator owns the plan. Give each task a stable ID, requirement, owner, prerequisites, expected behavior, implementation evidence, acceptance check and result. Map every requirement to a task and name one integrator. Schedule all coding phases, then **one repair queue immediately after all planned coding**, then outstanding checks, review and integrated verification.
 
@@ -59,16 +59,47 @@ Obtain **execution approval before starting the plan**. On resumption, reuse val
 
 ## 5. Keep coding first
 
-The primary agent owns source edits. Complete each ready coding task in dependency order across all phases, including integration wiring and test code. Track implementation and verification separately. Record what was implemented and mark verification pending until the relevant check passes on current inputs. Placeholders, omitted paths and unconnected components keep the task open. A phase boundary alone never starts a repair cycle.
+### Type 1 coding
 
-Preserve required early proof. For existing products, pin and run the baseline before editing. Capture failing regressions for repairs and follow required test-first rules. Exercise the first real flow of a new build as soon as it is usable. Run any check essential to a prerequisite. Defer routine checks to after coding when a helper cannot take them safely.
+For new builds and ports, the primary agent writes the source, integration wiring and planned test code across all phases. Until **every active deliverable is written and assembled**, defer routine builds, tests, debugging, diagnostics, smoke runs, parity comparisons and reviews for **all agents**, including direct shell work. Skip helper searches, runner readiness sweeps, phase-end checks and repeated approval checks. Inspect source and existing examples as needed for the next edit. Safety holds and authority boundaries apply immediately.
 
-- **New product or port.** Connect the real components, run the flow, observe the result and compare the reference for a port. Initial feature code may precede tests. Capture automated coverage as part of planned coding. Invoke `superpowers:test-driven-development` for subsequent corrections.
-- **Existing product.** Use the recorded baseline. For a change, express the intended difference and preserve existing behavior. Invoke `superpowers:test-driven-development` for defects and behavior changes. Watch the regression fail for the intended reason. When the planned change or queued repair is due, make the smallest proven change and verify it before refactoring. Keep the failing and passing evidence.
+Use one durable plan. With the [source tracker](CLI.md#type-1-source-tracker), its record replaces this guide-only template. Without it, keep the following in the shared task record and update just the affected row on a decision, milestone or handoff.
 
-Use `python3 -m dlc task PROJECT TASK` for planned builds and checks. Declare the files, configuration, tools and prerequisite artifacts the command actually reads. A matching success with intact outputs can travel across sessions. If a task is running, choose another ready ID from `next`. Avoid polling and duplicate launches.
+| Shared field | Record once and maintain |
+| --- | --- |
+| Project | Project ID, repository, scope revision, update version, approval references, exclusions and shared candidate reference |
+| Deliverable | Stable ID, owner, priority, required paths, integration wiring, test files, dependencies, planned milestones and intended later check |
+| Movement | State, last meaningful change and file plus symbol, diff or revision, accumulated active seconds since that change, next edit or concrete blocker |
+| Update | Unique event ID, expected version, action and elapsed intervals, failed inputs and evidence, resume basis and bounded action |
+| Scope change | Approval, reason, old and new totals, retained IDs and explicitly parked work |
+| Plan status | Last completed ID, newly unlocked work, consecutive milestones without closure, queue links, checks outstanding and release status |
+
+Count each active source ID once. Mark **written** only when all required parts, wiring and test code are present in the shared candidate. A source reference is the author's claim. Stubs, partial changes and unassembled branches stay open. Divide written by written + in progress + ready + blocked + stalled + unknown. Exclude approved parked work, check execution, routine repairs, review, rollout and reports. Show counts and the gap without a percentage for unknown scope or zero active work. Never infer credit from legacy checkmarks. Reopen missing or removed source and close verification again. A failed check alone affects verification.
+
+Exclude blocked, unknown, stalled and suppressed actions before ranking. If every eligible edit has failed on unchanged inputs, report its ID and “change approach or provide new evidence”. Renaming an edit or changing owners leaves it suppressed.
+
+Take the highest-priority ready edit, preferring work that unlocks other tasks. After two consecutive milestones without a closure, finish the nearest ready deliverable before starting another. Record a milestone only when a required part now exists, with one short change description and reference. It resets only its own clock and earns no written credit. Handoffs, other agents' progress, logs, commands, formatting and plan edits never reset a clock.
+
+At action boundaries count only active time on that task. Merge overlapping intervals, deduplicate events and exclude idle time, suspension and human waits. Keep elapsed time through restart and mark missing timing unknown. Bound long commands separately. The guide cannot interrupt a command. Use the highest applicable threshold once per boundary.
+
+- Skip an identical failed or unproductive action immediately when inputs and evidence are unchanged. Record the issue once and change approach.
+- At **15 active minutes** without movement, attempt one specific missing edit or take its prerequisite. Make this decision internally.
+- At **30 cumulative active minutes** without movement, save partial work and the obstacle, mark stalled and switch to ready work. Resume only with new evidence, a changed dependency or a materially different approach. Keep the clock and try one bounded action. Without movement return straight to stalled.
+- If nothing is ready, identify the common obstacle or smallest missing input. Only a proven broken prerequisite blocking every remaining source task qualifies for the exception below. A missing verification environment can wait.
+
+Use the resume event ID for one pending attempt. Carry the proposal and clock through time entries and handoffs. Require an explicit failure, no movement, a completed part or a written deliverable to close it. Recover an unknown outcome before retrying. Resume withdraws the old blocker and grant. Require fresh dependency evidence on failure, and recheck every task before authorizing and reserving a common prerequisite.
+
+On request, a material blocker or a phase transition, read the same revision as the coding agent. Report written/active, state counts, latest change, blocker, next action, queued findings and verification separately. See [examples](EXAMPLES.md#type-1-progress).
+
+### Existing products
+
+Pin and run the baseline before editing and reproduce the original defect. Preserve the regression and nearby good cases. Use `superpowers:test-driven-development` for defects and behavior changes. Observe the intended failure first. When the change or queued repair is due, make the smallest proven change and verify it before refactoring. Keep failing and passing evidence.
+
+Use `python3 -m dlc task PROJECT TASK` for planned checks when eligible. Declare actual inputs and outputs. Reuse valid evidence. Avoid polling and duplicate launches.
 
 ### Optional parallel checks through Orca
+
+For existing products or after Type 1 assembly and queue resolution only. Never seek helpers during Type 1 coding.
 
 1. When a usable part is ready, check for a running claim or reusable evidence first. Hand off only a ready build, focused test, real-flow run or bounded debugging question. Keep independent coding moving.
 2. Use an authorized, already running, idle agent in the **same worktree**. Match the exact worktree, terminal handle and live agent using Orca’s agent, terminal and worker listings. Recheck availability, assignment ownership and machine capacity immediately before sending. A finished task alone cannot establish idleness. Skip busy, sleeping, protected, unrelated or ambiguous terminals.
@@ -82,17 +113,17 @@ Use `python3 -m dlc task PROJECT TASK` for planned builds and checks. Declare th
    Omit worktree and new-agent selection. Never interrupt, reopen or close terminals or spawn agents for this shortcut. Require stable inputs. If capacity, isolation, permission or Orca is unavailable, run deferred checks sequentially after coding and queued repairs. Reconcile uncertain delivery before reassigning anything.
 5. Record the command, input revision and relevant file state, expected and observed behavior, exit status and evidence. On return, compare the tested inputs with current inputs and check the verdict. A completed assignment can report a failed test. If inputs changed during the run or later, mark the result stale. Keep unaffected proof and reschedule only affected checks on stable inputs.
 
-### Handle findings immediately
+### Record findings once
 
-Link each report to its source task. Match duplicate reports to the same behavior and repair history. Break the investigation into bounded questions and trace the first proven divergence from expected behavior. Record the causal chain, location and evidence. Investigate setup failures and unknown causes separately before assigning an [issue class](WORKFLOW.md#issue-classes).
+Link each issue to one stable behavior and the shared repair history. Save impact, affected dependencies, owner, cause or open question, original failure, preservation checks, strategy, attempts and status. Keep unknown causes open. Hold unsafe actions immediately and continue independent work.
 
-Cross-check the **whole plan** on discovery and after every fix. Trace upstream assumptions, shared contracts, completed tasks, active jobs, future dependencies and prior checks. Record the impact, invalidate stale evidence and hold only affected work. Expand the investigation across features when needed.
+During Type 1 coding, defer investigation. Only when one broken prerequisite demonstrably blocks **all remaining coding** may its owner advance the smallest authorized correction. Record the dependency evidence, authorization, correction and one bounded supervised check of the original failure and preservation cases. Keep routine dispatch closed and resume coding immediately. An empty ready list alone never qualifies.
 
-Add one linked queue entry per issue with cause or open question, class when proven, affected tasks, owner, proposed fix, original failure, preservation checks, attempts and status. Investigate now and defer routine edits until all coding phases finish. Pause unsafe actions immediately. Only when a broken prerequisite blocks **all remaining coding** may the owner of the change advance the smallest authorized correction. Record why, verify it, then resume coding.
+For existing products investigate immediately. For Type 1 investigate after assembly. Trace the first proven divergence, distinguish setup failures from product defects and apply the three [issue classes](#issue-classes). Reconcile upstream and downstream impact, current work and stale checks after each discovery or fix.
 
 ### After all planned coding, resolve the queue and verify
 
-Resolve queued repairs in dependency order. Check each fix against the original failure and preserved behavior before releasing dependents. Complete outstanding builds and focused checks before the full suite. An empty ready list can mean blocked work. Check `complete`, the full task and any blockers before handoff. Route late test, review and integration findings through the same queue. Recheck affected work and require all delivery checks to pass.
+Record the assembled candidate. Keep the patch, check definitions, original and preservation results, logs, runtime and declared inputs linked to each attempt. Reopen damaged or revoked proof and its dependents. When inputs change or compatible fixes share a file, have the authorized reviewer [verify the assembled repairs](CLI.md#verify-assembled-repairs) against one frozen copy before releasing dependent work. Retain previous budgets and holds. Resolve queued repairs in dependency order. For Type 1 corrections use `superpowers:test-driven-development`. Run the real flow first in routine verification. For a port compare observed output with the source reference. A compiled flow must prepare its temporary artifact from declared inputs or report the exact blocker. Check each fix against the original failure and preserved behavior before releasing dependents. Complete outstanding builds and focused checks before the full suite. An empty ready list can mean blocked work. Check `complete`, the full task and any blockers before handoff. Route late test, review and integration findings through the same queue. Recheck affected work and require all delivery checks to pass.
 
 Read the [controller guide](CLI.md) before scheduling supervised work or recovering a run. Use the existing authoritative runner, store and stable project and behavior IDs across handoffs. Link plan entries to pinned checks. Preserve controller task identities, original baseline, repair evidence and budgets. Never initialize a parallel ledger. If state is unavailable, keep the affected repair read-only and continue independent work.
 
@@ -128,7 +159,7 @@ Keep integration, release and deployment approvals separate. Report plan changes
 
 ## Issue classes
 
-For every defect, failed check or finding, use `superpowers:systematic-debugging` to trace cause to symptom with evidence. Separate environment failures and unknown causes first. Invoke `superpowers:brainstorming` to compare lasting fixes.
+When investigation is due, for every defect, failed check or finding, use `superpowers:systematic-debugging` to trace cause to symptom with evidence. Separate environment failures and unknown causes first. Invoke `superpowers:brainstorming` to compare lasting fixes.
 
 | Class | Proof | Action |
 | --- | --- | --- |
@@ -140,7 +171,7 @@ Double-check both ways. Would a smaller change simply delay recurrence? Would a 
 
 ## Loop breaker
 
-Use the v1.4 controller for supervised repairs. The coordinator pins the original failing check and preservation checks under one stable project and behavior ID on one authoritative runner. Read its state before each handoff. Never reset the count by changing the agent, model, session, branch, machine or issue title. If state is unavailable, keep that repair read-only. A task result cannot satisfy a repair check or reopen a stopped behavior.
+Use the trusted controller for supervised repairs. The coordinator pins the original failing check and preservation checks under one stable project and behavior ID on one authoritative runner. Read its state before each handoff. Never reset the count by changing the agent, model, session, branch, machine or issue title. If state is unavailable, keep that repair read-only. A task result cannot satisfy a repair check or reopen a stopped behavior.
 
 A repair is a proposed fix applied and checked against the failure. Reproduction and diagnostics consume time but no fix attempt. Record each hypothesis, change, revision, result, elapsed time and metered use. Keep checks intact. Reconcile interruptions and unknown results before any repeat.
 
@@ -157,7 +188,7 @@ A loop is a signal to investigate. A rewrite requires proof and permission. Neve
 
 ## Blockers
 
-Try an independent safe route before escalating. Never repeat an action without new evidence or a specific question. Respect the repair, time and token limits.
+During Type 1 coding defer diagnostics and verification setup. Try an independent safe route before escalating. Never repeat an action without new evidence or a specific question. Respect the repair, time and token limits.
 
 | Blocker | Next move |
 | --- | --- |

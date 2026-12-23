@@ -43,7 +43,7 @@ def status(version, record):
                   phase=phase, failures=record["failures"], next=NEXT[phase],
                   wall_ms_left=max(0, wall), tokens_left=None if tokens is None else max(0, tokens),
                   last_event=last["event"], reason=record.get("reason"))
-    for field in ("active", "last_result", "head", "scope", "diagnostic", "incident"):
+    for field in ("validation", "active", "last_result", "head", "scope", "diagnostic", "incident"):
         if field in record:
             result[field] = record[field]
     if phase == "running" and time.time() >= record["active"]["deadline"]:
@@ -54,6 +54,7 @@ def status(version, record):
 
 
 def reserve(db, record, attempt, actor, hypothesis, mode, scratch, target=None):
+    require(not record.get("validation"), "candidate verification pending")
     diagnostic = mode == "diagnose"
     recheck = mode == "recheck"
     redesign = record["phase"] == "redesign_ready"

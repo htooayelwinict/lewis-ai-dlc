@@ -1,6 +1,6 @@
-# Lewis AI-DLC v1.5
+# Lewis AI-DLC v1.6
 
-Approve the design, then approve execution of one phased plan. Keep coding across phases while investigating findings immediately. Resolve one repair queue after all planned coding. Agents coordinate this schedule using the existing v1.4 controller. [See five scheduling decisions](EXAMPLES.md#five-scheduling-decisions).
+Approve the design, then approve execution of one phased plan. For Type 1 new builds and ports, write and assemble all planned source before anyone runs routine checks or investigates the shared repair queue. Existing products retain baseline and reproduction checks. [See five scheduling decisions](EXAMPLES.md#five-scheduling-decisions).
 
 **Two failed fixes end the patch cycle.** The controller checks the shared record before launching a repair. A third patch must be refused before it can run. A handoff never resets the count.
 
@@ -8,21 +8,22 @@ Approve the design, then approve execution of one phased plan. Keep coding acros
 
 ## Install or upgrade
 
-For a portable skill, choose a fresh staging directory and run this in Bash with Git.
+Use Bash to fetch the exact `v1.6` tag and stage the portable skill for inspection.
 
 ```bash
 set -eu
 stage=$(mktemp -d)
-git clone --branch v1.5 --depth 1 https://github.com/htooayelwinict/lewis-ai-dlc.git "$stage/source"
+git clone --depth 1 --branch v1.6 https://github.com/htooayelwinict/lewis-ai-dlc.git "$stage/controller"
+cd "$stage/controller"
+test "$(git rev-parse HEAD)" = "$(git rev-parse refs/tags/v1.6^{commit})"
 mkdir "$stage/lewis-ai-dlc"
-cd "$stage/source"
 cp SKILL.md WORKFLOW.md CLI.md PRACTICES.md EXAMPLES.md "$stage/lewis-ai-dlc/"
 printf 'Skill ready in %s/lewis-ai-dlc\n' "$stage"
 ```
 
-Inspect the five files and place the entire `lewis-ai-dlc` folder in your agent’s skills directory (for example, `~/.codex/skills/`). For an upgrade, back up the old folder outside discovery, preserve local requirements and replace the folder as a unit. Reload skills and open the workflow through [SKILL.md](SKILL.md). Confirm v1.5, the Brief and both approvals. Restore the backup to roll back. Without skill discovery, give the agent the full workflow directly.
+Inspect the five files and place the entire `lewis-ai-dlc` folder in your agent’s skills directory (for example, `~/.codex/skills/`). For an upgrade, back up the old folder outside discovery, preserve local requirements and replace the folder as a unit. Reload skills and open the workflow through [SKILL.md](SKILL.md). Confirm v1.6, the Brief and both approvals. Restore the backup to roll back. Without skill discovery, give the agent the full workflow directly.
 
-Use the trusted source checkout for the [controller](CLI.md) and offline trials. Existing v1.4 users can keep their controller unchanged. Keep the authoritative runner, store, IDs, pinned baseline, budgets and repair history. Never initialize another ledger for ongoing work. Installation grants no hook trust, remote access or permission to act.
+Use the trusted source checkout for the [controller](CLI.md) and offline trials. Enroll Type 1 projects only on a compatible controller. Never downgrade while tracking a project. Keep the authoritative runner, store, IDs, pinned baseline, budgets and repair history. Never initialize another ledger for ongoing work. Installation grants no hook trust, remote access or permission to act.
 
 ## Try it locally
 
@@ -38,19 +39,19 @@ Each trial saves and reopens a draft, builds an artifact and checks it. The repe
 ## Start with the outcome
 
 1. Give the worker the [full prompt and completed Brief](WORKFLOW.md#brief). Choose a single user action and the fastest reliable check for its result.
-2. Obtain design approval, then prepare the phased plan and obtain execution approval. Have the coordinator pin the [trusted plan](CLI.md#build-and-test-plans) with `python3 -m dlc plan`. Use `next PROJECT` to choose ready work, then `task PROJECT TASK` to run it or verify the evidence for reuse.
-3. Diagnose findings immediately. When a queued repair is due, give it a stable behavior ID and fixed checks. Use the [controller](CLI.md) to run the repair. Keep its record across sessions and machines.
+2. Obtain design approval, then prepare the phased plan and obtain execution approval. Use [one shared plan](WORKFLOW.md#type-1-coding) or the [optional tracker](CLI.md#type-1-source-tracker). Pin verification after assembly and queued repairs for Type 1, before edits for existing products. Use `next PROJECT` to choose ready work, then `task PROJECT TASK` to run it or verify the evidence for reuse.
+3. Record findings immediately and diagnose when eligible. When a queued repair is due, give it a stable behavior ID and fixed checks. Use the [controller](CLI.md) to run the repair. Keep its record across sessions and machines.
 
 | If you're working on | Start here | Prove it with |
 | --- | --- | --- |
-| A new product or port | Connect one useful flow through the real components. | Run the flow, check the result, then add regression coverage. For a port, compare with the original. |
+| A new product or port | Connect one useful flow through the real components. | Write regression coverage alongside the flow. Run it after assembly and queued repairs. For a port, compare with the original. |
 | An existing product | Capture the baseline and what must stay unchanged. Reproduce defects before fixing them. | Compare the before and after behavior on the same input and check for regressions. |
 
 ## The eight steps and Superpowers
 
 | Step | What to do | Skill or check |
 | --- | --- | --- |
-| 1 | Understand the request and run the baseline. | Read the Brief, code and runtime. |
+| 1 | Understand the request and run the existing-product baseline. | Read the Brief, code and runtime. |
 | 2 | Validate assumptions, alternatives and cause. | `superpowers:brainstorming` and `superpowers:systematic-debugging` |
 | 3 | Obtain approval for the smallest lasting design. | Check state, replay, recovery and rollback where relevant. |
 | 4 | Plan by dependency and obtain execution approval. | `superpowers:writing-plans` for larger plans |
@@ -93,7 +94,7 @@ The integrated revision passes the real user flow and the required checks. The r
 
 ## Speed on every change
 
-Start with a working flow on new products or a measured baseline on existing work. Keep required early checks. Offer routine checks only to [eligible idle Orca agents](WORKFLOW.md#optional-parallel-checks-through-orca) on stable inputs in the same worktree. Otherwise run them sequentially after coding and queued repairs. Finish focused checks before the full task. Reuse valid task results where allowed and verify integration fresh. See [how to compare results](PRACTICES.md#check-whether-the-workflow-is-faster).
+After Type 1 assembly and repairs, or on existing work, offer routine checks only to [eligible idle Orca agents](WORKFLOW.md#optional-parallel-checks-through-orca) on stable inputs in the same worktree. Otherwise run them sequentially after coding and queued repairs. Finish focused checks before the full task. Reuse valid task results where allowed and verify integration fresh. See [how to compare results](PRACTICES.md#check-whether-the-workflow-is-faster).
 
 Run `python3 -B -m tests.benchmark --samples 30` for paired measurements of a small edit with and without supervision. See [the benchmark method and results](CLI.md#local-verification-and-timing) for what those timings include.
 

@@ -45,3 +45,36 @@ class Guidance(unittest.TestCase):
                     anchors = {re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-") for h in headings}
                     self.assertIn(target.fragment, anchors, link)
         self.assertIn("[workflow](WORKFLOW.md)", (ROOT / "SKILL.md").read_text())
+
+    def test_distinct_coding_paths_and_portable_status(self):
+        workflow = (ROOT / "WORKFLOW.md").read_text()
+        type_one = workflow.split("### Type 1 coding")[1].split("### Existing products")[0]
+        for phrase in ("all agents", "15 active minutes", "30 cumulative active minutes",
+                       "unknown", "parked", "shared candidate", "helper searches", "approval"):
+            self.assertIn(phrase, type_one)
+        existing = workflow.split("### Existing products")[1].split("### Optional")[0]
+        self.assertIn("baseline before editing", existing)
+        self.assertIn("reproduce", existing)
+        for name in ("SKILL.md", "PRACTICES.md", "EXAMPLES.md", "CLI.md", "README.md"):
+            text = (ROOT / name).read_text()
+            self.assertIn("Type 1", text)
+            self.assertNotIn("as soon as it is usable", text)
+        text = (ROOT / "CLI.md").read_text()
+        for command in ("source enroll", "source update", "source assemble", "progress PROJECT"):
+            self.assertIn(command, text)
+
+    def test_release_tag_links_and_controller_examples(self):
+        from dlc.__main__ import parser
+        import shlex
+        readme = (ROOT / "README.md").read_text()
+        self.assertIn("--branch v1.6 ", readme)
+        self.assertIn("refs/tags/v1.6^{commit}", readme)
+        self.assertNotIn("no published tag", readme)
+        cli = (ROOT / "CLI.md").read_text()
+        links = re.findall(r"lewis-ai-dlc/blob/([^/]+)/([^)]+)\)", cli)
+        self.assertGreaterEqual(len(links), 4)
+        for tag, path in links:
+            self.assertEqual(tag, "v1.6")
+            self.assertTrue((ROOT / path).is_file(), path)
+        commands = re.findall(r"^python3 -m dlc (source verify .+)$", cli, re.M)
+        self.assertEqual([len(parser().parse_args(shlex.split(cmd)).finding) for cmd in commands], [1, 2])

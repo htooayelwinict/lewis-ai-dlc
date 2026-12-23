@@ -1,12 +1,12 @@
-# Lewis AI-DLC v1.4 controller
+# Lewis AI-DLC v1.6 controller
 
-The [v1.5 workflow](WORKFLOW.md) coordinates approvals, phased coding, optional Orca checks and the repair queue. These scheduling decisions belong to agents. Keep the existing controller and state when upgrading from v1.4.
+The [workflow](WORKFLOW.md) governs direct shell actions and every agent. Keep the authoritative store. The optional Type 1 tracker guards this controller’s routine launches. Unenrolled and existing-product plans keep their previous behavior.
 
 Run `python3 -m dlc` from a **trusted copy of this controller**. The runner owns the repair record, launches one editor, checks the actual changes and exports a verified Git patch. It never commits, pushes, opens a port or updates the active worktree.
 
 Use Git and Python 3.11+ on Linux, or Python 3.13+ on macOS with POSIX `waitid`, `WNOWAIT`, process groups and `flock`. There are no Python package dependencies. Check `python3 --version` in the same shell that will run the tests. On macOS, an older system Python may lack the required APIs. Put the compatible interpreter first on the test shell's `PATH` so the fixtures use it too. Keep the temporary directory and controller state outside Git worktrees.
 
-Version 1.4 adds [build and test plans](#build-and-test-plans) and retains the v1.3.1 process cleanup and repair record format. Keep the same trusted store and behavior IDs when updating. The first plan adds a separate table on that runner. It leaves existing case records, budgets, hook claims and approvals alone. Regenerate and review any dedicated hook that refers to an older controller path. The offline suite exercises a simulated Codex turn. Live editing requires separate validation.
+Version 1.6 adds [Type 1 source tracking](#type-1-source-tracker) to [build and test plans](#build-and-test-plans) and retains the v1.3.1 process cleanup and repair record format. Keep the same trusted store and behavior IDs when updating. The first plan adds a separate table on that runner. It leaves existing case records, budgets, hook claims and approvals alone. Regenerate and review any dedicated hook that refers to an older controller path. The offline suite exercises a simulated Codex turn. Live editing requires separate validation.
 
 ## Try the complete local fixture
 
@@ -68,7 +68,7 @@ python3 -m dlc register demo/notes save-once --repo "$HOME/src/notes" \
   --preserve edits="$HOME/checks/edits.py" --seconds 180 --wall 720
 ```
 
-Supply one or more unique `--preserve NAME=FILE` arguments. Reserve `original` and `coding` for the controller. Each file is a standalone UTF-8 Python program up to 64 KiB. The runner executes the stored source via `python3 -I -B -c` in the candidate directory, with an isolated home. Use relative paths, explicit imports or subprocesses. Read the behavior independently. Keep tests and expectations outside editable code. A check must leave the tree unchanged. Exit **0** for pass, **10** for an observed product mismatch, anything else for a broken check. See [original](https://github.com/htooayelwinict/lewis-ai-dlc/blob/v1.5/tests/fixtures/original.py) and [preserved](https://github.com/htooayelwinict/lewis-ai-dlc/blob/v1.5/tests/fixtures/preserve.py).
+Supply one or more unique `--preserve NAME=FILE` arguments. Reserve `original` and `coding` for the controller. Each file is a standalone UTF-8 Python program up to 64 KiB. The runner executes the stored source via `python3 -I -B -c` in the candidate directory, with an isolated home. Use relative paths, explicit imports or subprocesses. Read the behavior independently. Keep tests and expectations outside editable code. A check must leave the tree unchanged. Exit **0** for pass, **10** for an observed product mismatch, anything else for a broken check. See [original](https://github.com/htooayelwinict/lewis-ai-dlc/blob/v1.6/tests/fixtures/original.py) and [preserved](https://github.com/htooayelwinict/lewis-ai-dlc/blob/v1.6/tests/fixtures/preserve.py).
 
 ### Orca and handoffs
 
@@ -79,6 +79,59 @@ ssh runner 'cd "$HOME/tools/lewis-ai-dlc" && DLC_STATE="$HOME/.local/state/dlc-r
 ```
 
 Use the runner's actual paths. Never copy, synchronize or mount a live database between machines. When disconnected, defer that behavior. The runner uses short SQLite transactions and a per-attempt lease. A durable reservation precedes the process. Work on other behaviors can continue.
+
+## Type 1 source tracker
+
+Choose the [portable record](WORKFLOW.md#type-1-coding) or this tracker as the sole source plan. Use a trusted current runner and one project ID. Never downgrade a tracked project, change IDs to bypass a hold or initialize a second store. Recover the authoritative record if a read fails or enrollment disappears. Enrollment adds the source record and a separate enrollment marker to the existing private database. A per-project file lock protects baseline registration. The coordinator attests scope, timing, evidence and authority. The runner cannot judge whether a symbol implements a requirement.
+
+After design and execution approval, supply a JSON file like this. Use stable lowercase IDs and higher numbers for higher priority. Include all required files and wiring. Use `unknown: true` on an unmapped row. Keep explicitly approved parked IDs in tasks and list them under exclusions with an approval reference.
+
+```json
+{"revision":"r1","approval":"owner decision 12","exclusions":[],"tasks":[
+  {"id":"save","owner":"alice","priority":2,"paths":["draft.py"],"tests":["test.py"],
+   "wiring":"connect save","needs":[],"milestones":["handler"],"check":"reopen draft","next":"wire handler"}
+]}
+```
+
+```sh
+python3 -m dlc source enroll PROJECT --repo "$REPO" --file scope.json --event enroll1
+python3 -m dlc progress PROJECT
+python3 -m dlc source update PROJECT --file edit.json --expect VERSION --event edit1
+python3 -m dlc next PROJECT
+python3 -m dlc source assemble PROJECT --file candidate.json --expect VERSION --event assemble1
+```
+
+Use the latest source `version` for each change. Use a new stable event ID per event. Retry a lost response only with identical inputs and ID. The response reflects the latest revision. Read both statuses from that same record. During coding, `next` names the source edit, and `task` including `--fresh` is refused before tool or input preparation. Enrollment does not need build tools. Use the same repository as any existing supervised cases for this project.
+
+Use one object per edit file. These examples are independent.
+
+```json
+{"id":"save","state":"in_progress","intervals":[[100,220],[200,240]],"next":"wire handler"}
+```
+
+- Provide trusted half-open active intervals in integer seconds on a common timeline or nonoverlapping explicit increments like `"seconds":60`. Exclude pauses. Omit unavailable timing. Keep a concrete next edit for 15 minutes and include `blocker` at 30. Change `owner` for a handoff.
+- Use `{"id":"save","milestone":"handler","change":"connected save","ref":{"file":"draft.py","symbol":"save"}}`. A ref can instead contain a single `diff` or `revision`. For an action that failed, send `{"id":"save","failed":{"action":"map","inputs":"v1","evidence":"missing field"}}`. Use `propose` with the same fields before repeating. Honor `skip_repeat` until inputs or evidence change or you document a materially different `approach` inside `propose`. Renaming an action leaves it suppressed. Both readers carry an accepted replacement through handoff and restart, including ordinary work before a stall. Distinct planned parts can share a symbol if each has a distinct change description.
+- Record `{"id":"save","state":"blocked","dependency":"schema","blocker":"missing version field"}`. A stalled row needs `{"id":"save","resume":{"evidence":"new schema"},"next":"map one field"}`. Use one of evidence, dependency or approach. The resume event ID becomes the attempt ID. Include it with every subsequent task update through the outcome, including a written delivery. For example, after event `edit1`, reserve one edit with `{"id":"save","attempt":"edit1","propose":{"action":"map","inputs":"v2","evidence":"new schema"}}`. A handoff such as `{"id":"save","attempt":"edit1","owner":"bob","intervals":[]}` preserves it. Only a matching failure, explicit `{"id":"save","attempt":"edit1","outcome":"no_movement","seconds":0}`, genuine milestone or written delivery closes it. Every failure retires earlier blocker evidence, including ordinary failures. Report the current blocker and dependency together to support a prerequisite request. A time entry alone leaves the attempt pending. Recover an unknown legacy outcome using the displayed attempt ID before another proposal. Identical event replay returns its original `receipt` alongside the live plan.
+- Close with `{"id":"save","state":"written","paths":["draft.py"],"tests":["test.py"],"wiring":"connect save","shared":true,"change":"connected and covered save","ref":{"diff":"d1"}}`. Reopen removed work with `{"id":"save","state":"ready","reason":"missing handler"}`. To revise scope send `scope` containing the full new definition with a new revision, plus sibling `approval` and `reason` fields. Retain IDs and use exclusions to park work. Supply the new source edit in `next` for a reopened deliverable.
+- Link a finding once with `{"finding":{"id":"save-once","impact":"duplicate drafts","owner":"alice","affected":["save"],"needs":[]}}`. List earlier prerequisite finding IDs in needs. Preserve attempts and details under the matching repair behavior. After assembly, resolve in order with `{"resolve":"save-once","evidence":"original and edits passed on c2"}`. A matching registered behavior must be verified or bound on the same repository. A revoked verdict or changed affected input reopens the finding and its dependents under their original IDs. Never claim resolution on a repeated failure.
+- During coding only, if every remaining row is explicitly blocked on the same proven dependency, use an already registered supervised case on this repository. A stalled row still qualifies if it retains the explicit shared `dependency`. Blocker text alone is insufficient. Record `{"prerequisite":{"dependency":"schema","behavior":"save-once","evidence":"all callers require version","authorization":"owner decision 14","correction":"use version field","check":"original plus pinned preservation cases"}}`. The owner can use one bounded `run` or `codex` with the case version and exact correction as `--why`. Its existing fixed check set and budgets apply. A new source update expires the grant. Return immediately to coding. If no suitable pinned case exists, report the blocker.
+
+Assemble a reliable, nonempty, fully written scope with `{"candidate":"c1"}`. Assembly fingerprints required paths, tests and optional per-task `config` paths. Declare all relevant dependencies, including configuration files and prerequisites. Apply authorized verified repairs, include every patched path in the declared scope and reassemble changed files under a new candidate before resolving. The controller compares those files against the replayed verified patch. Tracked inputs must still match assembly on cold runs, cache hits and diagnostics. Pin the [trusted verification plan](#build-and-test-plans) for the same project and repository in `new` mode with `--candidate c1` (use the actual current reference). Add `--expect PLAN_VERSION` when replacing a pin. Missing tools or a missing pin block verification without losing written credit. Use the top-level `plan` value as the replacement version even when the candidate has changed. Read `board` for verification task details and `complete` for the full task. This does not authorize release.
+
+### Verify assembled repairs
+
+A resolution note can reuse a standalone supervised result only when the verified change, runtime and declared inputs match, including file permissions. Git patch inclusion checks the executable bit. Reuse also requires proof of the full read, write and execute permissions. If the interpreter changes, request verification on the new runtime. Damaged logs, missing patches and revoked verdicts reopen linked findings. Changed configuration, uncertain equivalence or multiple fixes to one file require explicit verification. After applying the authorized edits and assembling `c2`, the designated reviewer requests the original and preservation checks for each affected behavior.
+
+```bash
+python3 -m dlc source verify PROJECT --by REVIEWER --expect VERSION --candidate c2 --finding save-once
+python3 -m dlc source verify PROJECT --by REVIEWER --expect VERSION --candidate c2 --finding left --finding right
+```
+
+Choose one request for the affected set. The second example requires both fixes at the same base with a common reviewer and a common owner who can reconcile a lost supervisor. The controller reconstructs them in isolation, checks inclusion and runs each check set on the same copied assembly. A conflict or unexplained difference requires reconciliation. All results must pass together to resolve the findings. The controller charges elapsed verification time against each existing wall budget. It grants no repair, merge or release authority. Use `status` and `history` for updated case versions. Check the returned `status` even on exit 0. An identical request joins a running claim or returns the retained verdict. After restoring the exact previously verified assembly under its original reference, request the same findings with the current source version. Intact proof, authority and unchanged prerequisites let the controller restore the links together without launching checks or charging again. A failure or stale result exits 1 and refusal exits 2.
+
+If a supervisor disappears, stop and inspect `validations` in progress. Once the process is proven stopped, the common case owner can run `python3 -m dlc source reconcile PROJECT --by OWNER --expect VERSION --candidate c2 --validation ID --evidence TEXT`. A live lease blocks reconciliation. The lost result consumes the reserved time and remains unknown. Do not retry the same request. Escalate changed evidence or a new candidate to the reviewer.
+
+During coding, both readers use the plan only. After assembly they check linked proof. For repository-wide tasks a `recorded` board entry reports the saved outcome for the pinned snapshot. Only an explicit task request compares the entire checkout for reuse. Direct shell work and undeclared inputs remain outside these guarantees.
 
 ## Build and test plans
 
@@ -224,13 +277,13 @@ python3 -m dlc codex demo/notes save-once --expect "$version" --by editor \
   --prompt "Fix duplicate saves without dropping separate edits."
 ```
 
-The launcher uses [noninteractive Codex](https://developers.openai.com/codex/noninteractive/) with JSONL, ephemeral sessions, workspace-write, subagents disabled and no Git requirement in scratch. Use a build supporting the flags in [the launcher](https://github.com/htooayelwinict/lewis-ai-dlc/blob/v1.5/dlc/runner.py). Local flag checks used Codex CLI 0.179.0. Provide any required authentication through the approved profile. The controller strips inherited environment secrets. Model use can require network and incur costs. The hook itself makes no network or model calls.
+The launcher uses [noninteractive Codex](https://developers.openai.com/codex/noninteractive/) with JSONL, ephemeral sessions, workspace-write, subagents disabled and no Git requirement in scratch. Use a build supporting the flags in [the launcher](https://github.com/htooayelwinict/lewis-ai-dlc/blob/v1.6/dlc/runner.py). Local flag checks used Codex CLI 0.179.0. Provide any required authentication through the approved profile. The controller strips inherited environment secrets. Model use can require network and incur costs. The hook itself makes no network or model calls.
 
 `hook-config` emits one synchronous catch-all `PreToolUse` handler. The runner supplies `DLC_PROJECT`, `DLC_BEHAVIOR` and `DLC_RUN`. The handler validates the live record, lease, deadline and scratch directory before atomically claiming one `apply_patch` call, which can cover multiple files. Shell access is limited to literal `pwd`, `ls`, `ls -l`, `ls -la` and `cat`, `head`, `tail` or `wc -l` with one simple relative file. It denies other local model tools, MCP calls and unrecognized inputs. Direct `hook` reads the same event on stdin. Denials return structured JSON and exit 2 with a reason on stderr. Missing or stale configuration blocks launch. A change without a recorded claim cannot verify.
 
 ## Trusted GitHub merge check
 
-Keep the trusted gate separate from the public [CI workflow](https://github.com/htooayelwinict/lewis-ai-dlc/blob/v1.5/.github/workflows/ci.yml). CI runs this repository's offline tests on a [hosted arm64 runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) with read-only contents access and [pinned checkout](https://github.com/actions/checkout/commit/de0fac2e4500dabe0009e67214ff5f5447ce83dd) without persisted credentials. It never receives the authoritative store or runner secrets.
+Keep the trusted gate separate from the public [CI workflow](https://github.com/htooayelwinict/lewis-ai-dlc/blob/v1.6/.github/workflows/ci.yml). CI runs this repository's offline tests on a [hosted arm64 runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) with read-only contents access and [pinned checkout](https://github.com/actions/checkout/commit/de0fac2e4500dabe0009e67214ff5f5447ce83dd) without persisted credentials. It never receives the authoritative store or runner secrets.
 
 Binding, export and gating check evidence outside the database transaction. Each operation confirms the expected version again before recording or returning a verdict. A concurrent hold or other state change invalidates the pending operation.
 

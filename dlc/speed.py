@@ -1,4 +1,4 @@
-"""Reusable build and test evidence. Never read or advance a repair case."""
+"""Reusable build and test evidence. Respect the source gate without advancing repairs."""
 
 import json
 import math
@@ -8,7 +8,7 @@ import uuid
 from contextlib import ExitStack
 from pathlib import Path
 
-from . import tasks
+from . import progress, tasks
 from .lease import held, lease
 from .ledger import Refused, database, digest, encode, identifier, location, private, require
 from .process import check_platform, clean_env, execute, left
@@ -22,6 +22,8 @@ def load(db, project):
     require(row and digest(row[1]) == row[0], "missing or damaged task plan")
     record = json.loads(row[1])
     require(record["project"] == project, "wrong task plan")
+    if record.get("tracked"):
+        require(progress.load(db, project), "recover authoritative source record before dispatch")
     return record
 
 
@@ -34,14 +36,44 @@ def active(root, runs):
     return runs and runs[-1]["status"] == "running" and held(root / runs[-1]["id"])
 
 
-def pin(root, args):
+def source_version(source):
+    return source and source["version"]
+
+
+def tracked_inputs(files, roots, task):
+    """Project both the assembled inventory and launch image onto the same paths."""
+    return digest(encode({k: v for k, v in files.items()
+                          if progress.under(k, task["inputs"]) and progress.under(k, roots)}))
+
+
+def pin(root, args, source):
+    if source:
+        require(progress.snapshot(source)["phase"] == "verification" and
+                args.candidate == source["candidate"] and str(args.repo.resolve()) == source["repo"],
+                "finish source and repairs, then pin the matching repository and candidate")
+        require(progress.inventory(source) == source["manifest"], "changed source, reassemble candidate")
+    else:
+        require(not args.candidate, "enroll a Type 1 source plan first")
     spec = tasks.load_plan(args.file, args.repo, root)
+    require(not source or spec["mode"] == "new", "Type 1 requires a new verification plan")
+    if source:
+        roots = progress.roots(source)
+        expected = {t["id"]: tracked_inputs(source["files"], roots, t) for t in spec["tasks"]}
     entry = spec["tasks"][0]
     # Only initial registration may establish the existing product's baseline.
     origin = None
     if spec["mode"] == "existing" and not args.expect:
         origin = tasks.image(spec, entry, {}, {}, time.monotonic() + entry["seconds"])[0]
+    latest, versions = progress.checked(root, args.project)
+    require(source_version(latest) == source_version(source)
+            and (not latest or progress.snapshot(latest)["phase"] == "verification"),
+            "source proof changed during plan preparation")
     with database(root, True) as db:
+        require(progress.linked_versions(db, args.project, versions), "linked proof changed")
+        now = progress.load(db, args.project)
+        require(source_version(now) == source_version(source)
+                and (not now or progress.snapshot(now)["phase"] == "verification"),
+                "source changed during plan preparation")
         # Additive and opt-in. Version 13 cases, claims and evidence stay untouched.
         db.execute("CREATE TABLE IF NOT EXISTS speed "
                    "(project TEXT PRIMARY KEY, checksum TEXT NOT NULL, body BLOB NOT NULL)")
@@ -65,6 +97,9 @@ def pin(root, args):
             owner = record["bindings"].setdefault(task["contract"], task["id"])
             require(owner == task["id"], f"equivalent task already assigned to {owner}")
         record.update(plan=uuid.uuid4().hex, spec=spec, origin=origin)
+        if source:
+            record.update(tracked=True, candidate=source["candidate"], manifest=source["manifest"],
+                          roots=roots, tracked_inputs=expected)
         save(db, record)
     return dict(project=args.project, plan=record["plan"], first=entry["id"])
 
@@ -92,6 +127,16 @@ def inspect_task(root, record, task, parents, memo, deadline):
     missing = [n for n in task["needs"] if parents[n]["status"] != "passed"]
     if missing:
         return dict(status="blocked", reason="requires " + ", ".join(missing)), None
+    if record.get("preview") and "." in task["inputs"]:
+        # A read reports saved evidence for broad tasks. Only an explicit task may scan the repository.
+        deps = {n: parents[n]["key"] for n in task["needs"]}
+        for old in reversed(runs):
+            if old.get("source_plan") == record["plan"] and old.get("parents") == deps:
+                if old["status"] == "passed" and not intact(root, old, deadline):
+                    break
+                status = "unknown" if old["status"] == "running" else old["status"]
+                return dict(old, recorded=True, status=status), None
+        return dict(status="ready", reason="check current inputs on explicit request"), None
     baseline = task["kind"] == "baseline"
     if baseline:
         for old in reversed(runs):
@@ -99,6 +144,9 @@ def inspect_task(root, record, task, parents, memo, deadline):
                 require(intact(root, old, deadline), "restore the original baseline evidence")
                 return dict(old, historical=True), None
     image = tasks.image(record["spec"], task, parents, memo, deadline)
+    if record.get("tracked"):
+        require(tracked_inputs(image[2], record["roots"], task) == record["tracked_inputs"][task["id"]],
+                "task inputs differ from the assembled candidate")
     key = image[0]
     require(not baseline or key == record["origin"], "restore the pinned baseline inputs before proceeding")
     for old in reversed(runs):
@@ -228,14 +276,73 @@ def unchanged(old, current, names):
         old["runs"].get(name) == current["runs"].get(name) for name in names)
 
 
+def bound(source, record):
+    return (record.get("tracked_inputs") and source["candidate"] == record.get("candidate")
+            and source["manifest"] == record.get("manifest") and source["repo"] == record["spec"]["repo"]
+            and record["spec"]["mode"] == "new")
+
+
+def source_view(root, source):
+    view = dict(progress.snapshot(source), complete=False)
+    if view["phase"] != "verification":
+        return view
+    try:
+        with database(root) as db:
+            record = load(db, source["project"])
+            view["plan"] = record["plan"]
+            require(bound(source, record), "pin a verification plan for this candidate")
+        if "." not in record["roots"]:
+            require(progress.inventory(source) == source["manifest"], "source changed, reassemble candidate")
+        board_view = next_work(root, dict(record, preview=True))
+        current, _ = progress.checked(root, source["project"])
+        if progress.snapshot(current)["phase"] != "verification":
+            return dict(progress.snapshot(current), complete=False)
+        with database(root) as db:
+            current = progress.load(db, source["project"])
+            require(source_version(current) == source_version(source), "source changed, read progress again")
+            if progress.snapshot(current)["phase"] != "verification":
+                return dict(progress.snapshot(current), complete=False)
+    except (Refused, OSError) as exc:
+        return dict(view, verification="blocked", reason=str(exc))
+    statuses = {r["status"] for r in board_view["tasks"].values()}
+    status = "complete" if board_view["complete"] else "pending"
+    if statuses & {"failed", "timeout", "stale", "unknown"}:
+        status = "failed"
+    elif not board_view["next"] and "blocked" in statuses and "running" not in statuses:
+        status = "blocked"
+    return dict(view, verification=status, board=board_view, complete=board_view["complete"],
+                next=board_view["next"])
+
+
 def dispatch(root, args):
+    if args.action == "source":
+        if args.operation in ("verify", "reconcile"):
+            from . import runner
+            check_platform()
+            return runner.validation(root, args)
+        data = json.loads(args.file.read_bytes())
+        source = progress.change(root, args.project, args.operation, args.event,
+                                 getattr(args, "expect", None), data, getattr(args, "repo", None))
+        return source_view(root, source)
+    source, versions = progress.checked(root, args.project)
+    if args.action == "progress":
+        require(source, "no source plan, recover authoritative state if enrolled")
+    if source and args.action in ("next", "progress"):
+        return source_view(root, source)
+    if source and args.action == "task" and progress.snapshot(source)["phase"] != "verification":
+        return dict(project=args.project, refused=True, status="deferred", reason="finish source and repairs")
     check_platform()
     if args.action == "plan":
-        return pin(root, args)
+        return pin(root, args, source)
     with database(root) as db:
         record = load(db, args.project)
+        require(source_version(progress.load(db, args.project)) == source_version(source),
+                "source changed, read next")
     if args.action == "next":
         return next_work(root, record)
+    if source:
+        require(bound(source, record), "pin a verification plan for this candidate")
+        require(progress.inventory(source) == source["manifest"], "source changed, reassemble candidate")
     name = identifier(args.task)
     task = next((t for t in record["spec"]["tasks"] if t["id"] == name), None)
     require(task, "unknown task; use next")
@@ -248,11 +355,24 @@ def dispatch(root, args):
     if args.fresh:
         job["diagnostic"] = diagnostic(args.fresh, state, record["runs"].get(name, []))
     cached = state["status"] == "passed" and not args.fresh
+    # A cache hit and a diagnostic are subject to the same candidate as a cold run.
+    if source and progress.inventory(source) != source["manifest"]:
+        return dict(result, refused=True, status="changed", reason="source changed during preparation")
+    if source:
+        checked, latest = progress.checked(root, args.project)
+        if (source_version(checked) != source_version(source) or versions != latest
+                or progress.snapshot(checked)["phase"] != "verification"):
+            return dict(result, refused=True, status="changed", reason="changed repair evidence")
+        job.update(source_plan=record["plan"], parents={n: states[n]["key"] for n in task["needs"]})
     with ExitStack() as stack:
         # Never run commands, hash inputs or copy files under the SQLite lock.
         with database(root, not cached) as db:
             current = load(db, args.project)
-            if not unchanged(record, current, states):
+            now = progress.load(db, args.project)
+            if (not progress.linked_versions(db, args.project, versions)
+                    or source_version(now) != source_version(source)
+                    or now and (progress.snapshot(now)["phase"] != "verification" or not bound(now, current))
+                    or not unchanged(record, current, states)):
                 return dict(result, refused=True, status="changed", reason="concurrent claim; use next")
             if cached:
                 return dict(result, **state, cached=True)
@@ -270,12 +390,25 @@ def dispatch(root, args):
             current["runs"].setdefault(name, []).append(job)
             save(db, current)
         perform(root, record, task, states, image, job)
+        if source and job["status"] != "unknown":
+            try:
+                require(progress.inventory(source) == source["manifest"], "source changed during execution")
+                checked, latest = progress.checked(root, args.project)
+                require(latest == versions and progress.snapshot(checked)["phase"] == "verification",
+                        "repair proof changed during execution")
+            except (Refused, OSError) as exc:
+                job.update(status="stale", reason=str(exc))
         with database(root, True) as db:
             current = load(db, args.project)
             last = current["runs"][name][-1]
             require(last["status"] == "running" and last["id"] == job["id"], "lost task claim")
-            if job["status"] != "unknown" and not unchanged(record, current, task["needs"]):
-                job.update(status="stale", reason="prerequisite changed during execution")
+            if job["status"] != "unknown":
+                now = progress.load(db, args.project)
+                if (not progress.linked_versions(db, args.project, versions)
+                        or source_version(now) != source_version(source)
+                        or now and (progress.snapshot(now)["phase"] != "verification" or not bound(now, current))
+                        or not unchanged(record, current, task["needs"])):
+                    job.update(status="stale", reason="prerequisite or source changed during execution")
             last.update(job)
             save(db, current)
     return dict(result, **job, cached=False)

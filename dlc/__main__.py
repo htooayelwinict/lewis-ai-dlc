@@ -22,6 +22,29 @@ def parser():
     plan.add_argument("--repo", required=True, type=Path)
     plan.add_argument("--file", required=True, type=Path)
     plan.add_argument("--expect", help="current plan version for an intentional revision")
+    plan.add_argument("--candidate", help="assembled Type 1 source reference")
+    commands.add_parser("progress", help="read the Type 1 source plan").add_argument("project")
+    source = commands.add_parser("source", allow_abbrev=False).add_subparsers(dest="operation", required=True)
+    for operation in ("enroll", "update", "assemble"):
+        edit = source.add_parser(operation, allow_abbrev=False)
+        edit.add_argument("project")
+        edit.add_argument("--event", required=True)
+        edit.add_argument("--file", required=True, type=Path)
+        if operation == "enroll":
+            edit.add_argument("--repo", required=True, type=Path)
+        else:
+            edit.add_argument("--expect", required=True)
+    for operation in ("verify", "reconcile"):
+        request = source.add_parser(operation, allow_abbrev=False)
+        request.add_argument("project")
+        request.add_argument("--expect", required=True)
+        request.add_argument("--candidate", required=True)
+        request.add_argument("--by", required=True)
+        if operation == "verify":
+            request.add_argument("--finding", required=True, action="append")
+        else:
+            request.add_argument("--validation", required=True)
+            request.add_argument("--evidence", required=True)
     task = commands.add_parser("task", allow_abbrev=False, help="run or reuse one pinned task")
     task.add_argument("project")
     task.add_argument("task")
@@ -104,7 +127,7 @@ def dispatch(args):
     if action == "hook-config":
         with database(root):
             return hook.config(root)
-    if action in ("plan", "task", "next"):
+    if action in ("plan", "task", "next", "source", "progress"):
         from . import speed
         key(args.project, "tasks")
         return speed.dispatch(root, args)
@@ -167,6 +190,8 @@ def main(argv):
             sys.stdout.buffer.write(output)
             return 0
         print(json.dumps(output, sort_keys=True))
+        if args.action == "source" and args.operation == "verify":
+            return int(output["status"] not in ("passed", "running"))
         if args.action == "task":
             return 2 if output.get("refused") else int(output["status"] != "passed")
         if output.get("phase") in {"review_required", "paused", "terminal", "evidence_required"}:

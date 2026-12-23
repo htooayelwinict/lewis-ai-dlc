@@ -9,7 +9,7 @@ from tests.support import CLI, PAIR, PY, ROOT, Sandbox, wait_for
 PROJECT = PAIR[0]
 
 
-class Speed(Sandbox):
+class SpeedFixture(Sandbox):
     def setUp(self):
         super().setUp()
         self.plan = self.tmp / "trusted.json"
@@ -60,6 +60,8 @@ if action == "check":
     def next_work(self):
         return self.cli("next", PROJECT)
 
+
+class Speed(SpeedFixture):
     def test_flow_first_then_one_full_check_and_warm_handoff(self):
         self.pin()
         self.assertEqual(self.next_work()["next"], ["start"])
@@ -439,3 +441,73 @@ if action == "check":
         self.assertGreater(result["repeat"]["ms"], 0)
         self.assertNotEqual(subprocess.run(cmd, cwd=ROOT, env=self.env, capture_output=True).returncode, 0)
         self.assertEqual((folder / "launches").read_text().splitlines(), result["cold"]["executions"])
+
+    def enroll_source(self, rc=0):
+        from tests.test_progress import item, plan
+        path = self.tmp / "source.json"
+        path.write_text(json.dumps(plan(item("a"))))
+        return self.cli("source", "enroll", PROJECT, "--repo", self.repo, "--file", path,
+                        "--event", "first", rc=rc)
+
+    def test_no_scans_diagnostics_or_plan_bypass_while_coding(self):
+        from unittest.mock import patch
+        from dlc import speed
+        from dlc.__main__ import parser
+        version = self.pin()["plan"]
+        self.enroll_source()
+        with patch.object(speed, "board", side_effect=AssertionError), \
+                patch.object(speed.tasks, "load_plan", side_effect=AssertionError):
+            for argv in (["task", PROJECT, "start"], ["task", PROJECT, "start", "--fresh", "absent"]):
+                self.assertTrue(speed.dispatch(self.state, parser().parse_args(argv))["refused"])
+            self.assertEqual(speed.dispatch(self.state, parser().parse_args(["next", PROJECT]))["next"], "a")
+        self.pin("--expect", version, rc=2)
+        self.assertFalse(self.log.exists())
+        from dlc.ledger import database
+        with database(self.state, True) as db:
+            db.execute("DELETE FROM source")
+        self.run_task("start", rc=2)
+        self.assertFalse(self.log.exists())
+
+    def test_enrollment_during_preparation_invalidates_claim(self):
+        from unittest.mock import patch
+        from dlc import speed
+        from dlc.__main__ import parser
+        self.pin()
+        original = speed.board
+
+        def race(*args):
+            result = original(*args)
+            self.enroll_source()
+            return result
+
+        with patch.object(speed, "board", race):
+            result = speed.dispatch(self.state, parser().parse_args(["task", PROJECT, "start"]))
+        self.assertTrue(result["refused"])
+        self.assertFalse(self.log.exists())
+
+    def test_enrollment_cannot_cover_a_running_job_or_existing_plan(self):
+        proc = self.waiting()
+        try:
+            self.enroll_source(rc=2)
+        finally:
+            self.release()
+            proc.communicate(timeout=5)
+        self.assertEqual(proc.returncode, 0)
+
+    def test_lost_source_before_pin_cannot_be_treated_as_unenrolled(self):
+        from dlc.ledger import database
+        self.enroll_source()
+        with database(self.state, True) as db:
+            db.execute("DELETE FROM source WHERE project=?", (PROJECT,))
+        self.pin(rc=2)
+        self.enroll_source(rc=2)
+        self.run_task("start", rc=2)
+        self.assertFalse(self.log.exists())
+
+    def test_existing_mode_refuses_enrollment(self):
+        self.spec["mode"] = "existing"
+        self.spec["tasks"][0] = self.task("before", "baseline")
+        self.pin()
+        self.enroll_source(rc=2)
+        self.run_task("before")
+        self.assertEqual(self.log.read_text(), "before\n")

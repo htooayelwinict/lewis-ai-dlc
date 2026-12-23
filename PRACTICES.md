@@ -1,20 +1,20 @@
-# Lewis AI-DLC v1.5 · Applying the workflow
+# Lewis AI-DLC v1.6 · Applying the workflow
 
 Keep the core rules for every change. Use the practices below where they save time or address a real risk. Reuse existing project tooling and records.
 
 ## What changed and why
 
-| Input | Keep | How v1.5 uses it |
+| Input | Keep | How v1.6 uses it |
 | --- | --- | --- |
 | Lewis v0.1 | The eight steps, named skills, independent review, issue classes, four-phase diagnosis, blockers, hard stops and full Brief. | Invoke each skill at its decision point. Leave a short record of the result. One full review and one focused check of fixes keep review bounded. |
 | Selected research | Small, observable changes, executable checks, preserved behavior, isolated parallel work and measured feedback. | Use the practices below when they reduce delay or address risk. |
-| Lewis v1.2 | Two paths for implementation, a shared repair budget and speed measured through integration. | Run the first real flow early. Keep a failing regression before fixing a defect. Continue independent work while checks run. |
+| Lewis v1.2 | Two paths for implementation, a shared repair budget and speed measured through integration. | For Type 1, run the first real flow after assembly and queued repairs. Keep a failing regression before fixing a defect. Continue independent work. |
 | Lewis v1.3 | A local controller for supervised repairs. | Reserve an attempt before launch, verify the resulting change against fixed checks and reject a third patch across handoffs. Require independent review and a separate owner decision for one redesign. |
 | Lewis v1.4 | Measured speed on both implementation paths. | Pin trusted tasks, reuse verified builds, admit independent work and start the full task only after focused work passes. |
 
 Obtain design approval before planning and execution approval before starting. Update the same plan as evidence changes.
 
-Three old defaults have changed. New builds and ports can start with working code. Flaky reproduction needs a question and a time limit instead of a quota of 20 repeats. A loop triggers immediate reassessment, with replacement only for a proven structural cause. A generic skill cannot extend the two-fix ceiling.
+Three old defaults have changed. New builds and ports include test code but defer routine execution for everyone. Flaky reproduction needs a question and a time limit instead of a quota of 20 repeats. A loop triggers immediate reassessment, with replacement only for a proven structural cause. A generic skill cannot extend the two-fix ceiling.
 
 ## Research crosswalk
 
@@ -52,11 +52,13 @@ For each step, reuse matching evidence or record the smallest new observation th
 
 ## While building
 
+Follow [Type 1 coding](WORKFLOW.md#type-1-coding) for new builds and ports. Use the shared source plan and preserve active time across handoffs. Apply the verification practices below only after assembly and repair prerequisites. Existing products keep their baseline and early checks.
+
 - **Define the candidate.** In the [task plan](CLI.md#build-and-test-plans), include the scripts, configuration, lockfiles and sources each command consumes. Name every required generated file. Pin the toolchain identity and keep tools stable on the runner. Leave out unrelated inputs only if the command can run correctly without them.
 - **Reuse evidence deliberately.** Read `next` before scheduling work. Prefer a ready independent task over waiting on a live claim. Check whether the result was executed or reused and inspect the recorded output. A past baseline is historical evidence. Only a current passing flow or the original existing baseline can unlock the focused work.
 - **Make repetitions explainable.** For a failed check, timeout or known stale run with restored inputs, record what changed in the evidence and what one more observation can teach. Use the single bounded diagnostic if justified. Unknown outcomes require investigation. Never use a fresh task to repeat a repair or skip a review.
 
-- **Protect concurrent checks.** Follow the [Orca eligibility rules](WORKFLOW.md#optional-parallel-checks-through-orca). Keep one source editor and stable inputs. Isolate outputs, data, ports and logs. When isolation is uncertain, defer routine checks. Diagnose findings immediately, reconcile the whole plan and resolve the queue after all coding phases.
+- **Protect concurrent checks.** Follow the [Orca eligibility rules](WORKFLOW.md#optional-parallel-checks-through-orca). Keep one source editor and stable inputs. Isolate outputs, data, ports and logs. When isolation is uncertain, defer routine checks. Record findings immediately, reconcile their impact and diagnose when eligible.
 - **Shorten feedback.** Aim for useful automated feedback within ten minutes. If it takes longer, examine setup time, queues and slow checks. Keep the full required suite. Verify the actual UI, API or device path, including persisted results when relevant.
 - **Protect the repair limit.** A changed diagnosis needs evidence. Set a time or cost limit for expensive investigations. Stop sooner if the next action cannot teach you anything. A handoff carries the failed attempts and the next unanswered question.
 - **Keep shared state on one runner.** The coordinator chooses the stable behavior ID and pins the target and preservation checks. Use the same runner from each device through an existing authorized connection. Never synchronize a live database by copying it between devices. If access is lost, defer the affected repair and continue independent work.
@@ -72,4 +74,4 @@ For each step, reuse matching evidence or record the smallest new observation th
 
 Compare cold and repeat work on the same inputs and runner. The [offline trial](CLI.md#build-and-test-plans) counts actual launches separately from elapsed time. Include validation and controller startup in the repeat. For a slow step, record setup, queue time, execution and review separately. Compare controller overhead with the same operation on the same hardware without it. Report median and p95 where sample size permits. An isolated benchmark measures overhead only.
 
-Compare new builds and existing changes separately. Start with five comparable changes before and after adoption where available. Track time to the first working flow, time from brief to verified integration, build and review waits, rework, and regressions. Separate human effort from elapsed time. Include token cost when available. Compare medians and investigate slow cases. Treat a small sample as directional and keep the same quality checks.
+Compare new builds and existing changes separately. Start with five comparable changes before and after adoption where available. Track time to written source, stalled time, verification rework, time to the first working flow, time from brief to verified integration, build and review waits, rework, and regressions. Separate human effort from elapsed time. Include token cost when available. Compare medians and investigate slow cases. Treat a small sample as directional and keep the same quality checks.
