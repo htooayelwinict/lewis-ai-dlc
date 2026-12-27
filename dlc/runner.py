@@ -18,6 +18,7 @@ from .git import Snapshot, descendant, inspect_commit, repository
 from .lease import lease
 from .ledger import Refused, database, digest, private, read, require, save
 from .process import Meter, check_platform, clean_env, execute, left
+from .tasks import relative
 
 
 @contextmanager
@@ -104,6 +105,11 @@ def register_baseline(root, pair, args):
     start = time.monotonic()
     deadline = start + args.seconds
     rules = repository(args.repo, deadline)
+    if args.feature_path or args.approval is not None:
+        paths = args.feature_path
+        require(paths and len(set(paths)) == len(paths) and all(relative(p).parts for p in paths),
+                "supply unique feature files and owner approval")
+        rules["feature"] = dict(paths=sorted(paths), approval=policy.note(args.approval))
     repo = Path(rules["repo"])
     require(not repo.is_relative_to(root) and not root.is_relative_to(repo),
             "repository and ledger must be separate")
@@ -169,6 +175,10 @@ def run_candidate(root, pair, version, record, args, directory, snapshot, result
     if not patch:
         result["unchanged"] = True
         raise Refused("no change; no product verdict")
+    if active["redesign"] and record.get("recovery"):
+        snapshot.require_scope(record["policy"]["feature"]["paths"])
+        require(all(e["result"].get("patch") != result["patch"] for e in record["events"]
+                    if e["event"] == "finished"), "replacement repeats a failed patch")
     with database(root) as db:
         read(db, pair, version)
         if is_codex:

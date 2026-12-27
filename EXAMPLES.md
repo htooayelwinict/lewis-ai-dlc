@@ -1,4 +1,4 @@
-# Lewis AI-DLC v1.6 · Worked examples
+# Lewis AI-DLC v1.7 · Worked examples
 
 These fictional examples show how to apply the [agent template](WORKFLOW.md). The expected outcomes are acceptance criteria. The [controller reference](CLI.md) covers supervised runs.
 
@@ -37,6 +37,14 @@ Run `python3 -B -m tests.speed_demo` from the controller checkout. The first tas
 | Replacement | If authorized, identify each save by draft and edit version. Two clicks or a retry for the same edit reuse the identity. A new edit gets a new version. Enforce uniqueness in storage. | Verify one record per edit, separate edits, retry after a lost response and a normal save. |
 
 If the replacement fails, leave the issue open. Report the failing input, observed state, revision, remaining risk and decision needed. Do not repeat the external action to see what happens.
+
+### Tracking a reopened task
+
+A private log records `chg1` for T04, adding a chat route in `cli.rs` because named chat reached the coding prompt. The agent appends Linux results and keeps macOS pending. T09 adds a service route to the same parser under `chg2`. When another session reopens T04, it compares the current parser and staged index against both entries. An unrecorded deletion requires a new entry. A reversal links to the edit it undoes.
+
+### Choosing a recovery strategy
+
+If the draft store already supplies stable revisions and the defect is confined to `drafts.py`, compare checking draft plus revision with adding a receipt store. The former preserves the existing contract and avoids migration. Under prior approval for that file, a separate reviewer validates the cause, trade-offs and rollback. Run one replacement with both checks. Append the lesson that timing cannot distinguish a retry from a new revision, linked to the result. If identity must instead change across all callers, take that system-wide decision to the owner.
 
 ### From skill to evidence
 

@@ -96,6 +96,12 @@ class Snapshot:
                          "--no-ext-diff", "--no-textconv", self.base, "--")
         return tree, patch
 
+    def require_scope(self, paths):
+        changed = self.git("diff", "--cached", "--no-renames", "--name-only", "-z",
+                           self.base, "--").split(b"\0")[:-1]
+        require(changed and set(changed) <= {p.encode() for p in paths},
+                "replacement changed a file outside the approved feature")
+
     def replay(self, tree, patch):
         # Reconstruct from the patch in a clean directory. Never verify the editor's cwd.
         self.cwd = self.cwd.parent / "verify"

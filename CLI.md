@@ -1,4 +1,4 @@
-# Lewis AI-DLC v1.6 controller
+# Lewis AI-DLC v1.7 controller
 
 The [workflow](WORKFLOW.md) governs direct shell actions and every agent. Keep the authoritative store. The optional Type 1 tracker guards this controller’s routine launches. Unenrolled and existing-product plans keep their previous behavior.
 
@@ -6,7 +6,7 @@ Run `python3 -m dlc` from a **trusted copy of this controller**. The runner owns
 
 Use Git and Python 3.11+ on Linux, or Python 3.13+ on macOS with POSIX `waitid`, `WNOWAIT`, process groups and `flock`. There are no Python package dependencies. Check `python3 --version` in the same shell that will run the tests. On macOS, an older system Python may lack the required APIs. Put the compatible interpreter first on the test shell's `PATH` so the fixtures use it too. Keep the temporary directory and controller state outside Git worktrees.
 
-Version 1.6 adds [Type 1 source tracking](#type-1-source-tracker) to [build and test plans](#build-and-test-plans) and retains the v1.3.1 process cleanup and repair record format. Keep the same trusted store and behavior IDs when updating. The first plan adds a separate table on that runner. It leaves existing case records, budgets, hook claims and approvals alone. Regenerate and review any dedicated hook that refers to an older controller path. The offline suite exercises a simulated Codex turn. Live editing requires separate validation.
+Version 1.7 adds a [private journal](#change-journal) and [delegated feature recovery](#feature-recovery) alongside [Type 1 source tracking](#type-1-source-tracker) and [build and test plans](#build-and-test-plans). Keep the same trusted store and behavior IDs when updating. The first plan adds a separate table on that runner. It leaves existing case records, budgets, hook claims and approvals alone. Regenerate and review any dedicated hook that refers to an older controller path. The offline suite exercises a simulated Codex turn. Live editing requires separate validation.
 
 ## Try the complete local fixture
 
@@ -68,7 +68,7 @@ python3 -m dlc register demo/notes save-once --repo "$HOME/src/notes" \
   --preserve edits="$HOME/checks/edits.py" --seconds 180 --wall 720
 ```
 
-Supply one or more unique `--preserve NAME=FILE` arguments. Reserve `original` and `coding` for the controller. Each file is a standalone UTF-8 Python program up to 64 KiB. The runner executes the stored source via `python3 -I -B -c` in the candidate directory, with an isolated home. Use relative paths, explicit imports or subprocesses. Read the behavior independently. Keep tests and expectations outside editable code. A check must leave the tree unchanged. Exit **0** for pass, **10** for an observed product mismatch, anything else for a broken check. See [original](https://github.com/htooayelwinict/lewis-ai-dlc/blob/v1.6/tests/fixtures/original.py) and [preserved](https://github.com/htooayelwinict/lewis-ai-dlc/blob/v1.6/tests/fixtures/preserve.py).
+Supply one or more unique `--preserve NAME=FILE` arguments. Reserve `original` and `coding` for the controller. Each file is a standalone UTF-8 Python program up to 64 KiB. The runner executes the stored source via `python3 -I -B -c` in the candidate directory, with an isolated home. Use relative paths, explicit imports or subprocesses. Read the behavior independently. Keep tests and expectations outside editable code. A check must leave the tree unchanged. Exit **0** for pass, **10** for an observed product mismatch, anything else for a broken check. See [original](https://github.com/htooayelwinict/lewis-ai-dlc/blob/v1.7/tests/fixtures/original.py) and [preserved](https://github.com/htooayelwinict/lewis-ai-dlc/blob/v1.7/tests/fixtures/preserve.py).
 
 ### Orca and handoffs
 
@@ -79,6 +79,45 @@ ssh runner 'cd "$HOME/tools/lewis-ai-dlc" && DLC_STATE="$HOME/.local/state/dlc-r
 ```
 
 Use the runner's actual paths. Never copy, synchronize or mount a live database between machines. When disconnected, defer that behavior. The runner uses short SQLite transactions and a per-attempt lease. A durable reservation precedes the process. Work on other behaviors can continue.
+
+## Change journal
+
+Use the existing private store. The journal is optional and independent of source enrollment, repair authority and verification. Start once at the Git worktree root before editing. The initial index and worktree are the baseline, including existing edits. Default scope covers tracked and nonignored untracked files. Repeat `--include` to restrict to named files or directory trees and `--exclude` for exceptions. Exclusions win. Keep generated deliverables in scope. Name ignored deliverables explicitly in a change entry to include them in subsequent checks. Staging checks use Git’s configured normalization on this trusted checkout. Use ordinary files, a resolved index and an existing HEAD.
+
+```sh
+python3 -m dlc journal start demo/notes --repo "$REPO" --exclude dist
+python3 -m dlc journal append demo/notes --by editor --event chg1 --file change.json
+python3 -m dlc journal append demo/notes --by editor --event test1 --file result.json
+python3 -m dlc journal append demo/notes --by editor --event learn1 --file lesson.json
+python3 -m dlc journal check demo/notes
+python3 -m dlc journal show demo/notes --markdown
+```
+
+Supply one JSON object per file in the order above. Record actual outcomes only. Omit `--markdown` for the machine-readable history.
+
+```json
+{"kind":"change","task":"T04","behavior":"save-once","paths":["drafts.py"],"symbols":["save"],"change":"Compare draft and version","why":"Retry duplicated the draft","check":"pending"}
+{"kind":"result","change":"chg1","result":"passed","evidence":"macOS, verified candidate c4, run 31"}
+{"kind":"lesson","change":"chg1","lesson":"Compare both draft and revision before writing. Preserve edits in the retry test.","applies":"save-once at c4","evidence":"test1"}
+```
+
+Use an empty symbols list for a manifest. Include old and new paths for moves. A change may reference `reverses` and a lesson may reference `supersedes`. Repeating an event with identical author and content returns its original capture. On a conflict reread the journal and reconcile first. Append after a logical edit on stable files. Check exits 1 with unresolved paths, 0 for matching coverage and 2 on error. Verify partial staging and declared reasons by inspection. A snapshot cannot reconstruct intermediate edits or prove the author's explanation. Keep Markdown exports and JSON inputs private, outside scratch and build inputs.
+
+## Feature recovery
+
+During execution approval, record a reference to the owner's delegation and the exact relative files for a single feature. Pass `--approval 'plan 7'` and repeat `--feature-path drafts.py` for each approved file at registration. Use a current runner throughout. Existing registrations keep the owner decision path. The designated reviewer checks the cause, scope, rollback, and retained evidence independently after a stop. The coordinator authenticates actors and validates the approval. The runner can enforce file membership and state transitions. Semantic scope and the merits of alternatives require independent judgment.
+
+For a class 2 failure, prepare a reviewed proposal outside the checkout, for example `recovery.json` below.
+
+```json
+{"blockers":["duplicate delivery","edits share a draft"],"assumption":"time identifies retries","cause":"retry lost revision identity","options":["compare revisions","persist delivery receipts"],"selected":"compare revisions","rationale":"the revision already persists, avoiding migration","prevention":"replay two deliveries and one edit"}
+```
+
+```sh
+python3 -m dlc review demo/notes save-once --expect "$VERSION" --by peer --feature recovery.json --evidence 'trace 8 shows both writes'
+```
+
+On acceptance the reviewer consumes the prior grant and the case enters `redesign_ready`. Use the new version and pass the selected strategy verbatim as `--why` for one supervised replacement. Both sides of a rename must be approved. A repeated failed patch or extra file ends recovery before acceptance. A hold revokes delegation. For system-wide changes, missing grants or revoked approval use `review --structural` followed by owner `authorize` as before. Decline an unsupported redesign. Existing time, token, verification and single replacement limits apply throughout.
 
 ## Type 1 source tracker
 
@@ -223,11 +262,11 @@ Each repair command below starts with `python3 -m dlc COMMAND PROJECT BEHAVIOR`.
 | `history` | none | Ordered events, hypotheses, evidence, recorded decisions and check outcomes |
 | `run` | `--by ID --why TEXT -- COMMAND ARG ...` | One coding process with literal arguments in scratch. Supply an absolute editor path or an executable on PATH. |
 | `codex` | `--by ID --why TEXT --home DIR --prompt TEXT` | One supervised Codex exec turn with a reviewed hook |
-| `diagnose` | `--by ID --why QUESTION` | Reproduce with the fixed checks on the base. No editor or repair credit. |
+| `diagnose` | `--by ID --why QUESTION` | Reproduce with the fixed checks on the base. Reuse an existing answer for an identical question on the same failure. No editor or repair credit. |
 | `evidence` | `--by ID --trace FILE --challenge TEXT` | After the first failed repair and a successful reproduction, record a fresh observation and the challenged assumption. The next hypothesis must differ. |
 | `finding` | `--by REVIEWER --id STABLE_ID --evidence TEXT` | Record a review defect at baseline or on a candidate. A repeat on a later candidate halts patching. A duplicate for the same candidate is refused. A finding on a verified change revokes it. |
 | `hold` | `--by OWNER_OR_REVIEWER --evidence TEXT` | Halt early for serious harm or structural evidence. Revoke an idle verdict or unused scope and require independent review. A used redesign goes terminal. |
-| `review` | `--by REVIEWER --structural CAUSE --evidence TEXT` | Confirm a structural cause after a stop. Use `--decline` instead of `--structural CAUSE` to close without a redesign. |
+| `review` | `--by REVIEWER --structural CAUSE --evidence TEXT` | Confirm a structural cause after a stop. For preapproved feature scope use `--feature FILE` instead of `--structural CAUSE`. Use `--decline` instead of `--structural CAUSE` to close without a redesign. |
 | `authorize` | `--by OWNER --scope TEXT --evidence TEXT` | Authorize exactly one design replacement after structural review. Use `--decline` instead of `--scope TEXT` to stop. |
 | `reconcile` | `--by OWNER --evidence TEXT` | Resolve a known no-change pause or account for a lost invocation after its lease is free. |
 | `export` | none | Write only the verified binary-capable patch to stdout. Redirect to a new file and inspect before applying. |
@@ -253,7 +292,7 @@ Use the returned verified version for `export`. Inspect the exported patch and c
 
 - Only a changed candidate with a product verdict spends a repair and its hypothesis. Original and preserved checks run together even after a mismatch. The controller detects a pass/fail reversal and reversal back across check IDs, starting with the baseline. A second product failure, alternating regression or returning finding requires independent review. The reviewer can append distinct findings during `review_required` without changing the stop reason, failure count or permissions. No third patch can start.
 - Supply a regular UTF-8 trace file of 1 to 65,536 bytes. Pipes and symbolic links are refused. Write the observation after the failed product check or the reviewer finding that rejected a verified, bound or rechecked candidate. Additional findings and diagnostics leave this cutoff unchanged. The runner rejects copies of retained outputs, including earlier diagnostics, rechecks and patches. The reviewer judges relevance and cause.
-- After `review` and `authorize`, the next `run` or `codex` spends the sole redesign. A failed, interrupted or rejected replacement ends autonomous repair, even for a setup failure.
+- After delegated feature review or `review` and `authorize`, the next `run` or `codex` spends the sole redesign. A failed, interrupted or rejected replacement ends autonomous repair, even for a setup failure.
 - A known no-op or confirmed setup failure on an ordinary repair pauses the behavior while budget remains. The owner must inspect the evidence and reconcile. The intended hypothesis can then be reused. Diagnostics and confirmed nonlaunches spend elapsed time and zero coding tokens. An editor that actually starts must report usage when metering is required, even for a no-op. Missing or uncertain usage after launch consumes the remaining configured allowance and stops the behavior.
 - A missing result, uncertain editor outcome, invalid check or exhausted budget cannot grant another attempt. Investigate a live or orphaned reservation using `status`, its scratch path and the process evidence. Never signal a stored PID. Reconciliation refuses a held lease. For a lost result it charges the reserved time and unresolved token allowance and closes the behavior. Inspect orphaned temporary files manually after a hard crash.
 - `--seconds` defaults to 300 per invocation. `--wall` defaults to four times that in total after registration. The baseline has its own single invocation limit. Setup, coding, replay and checks spend elapsed time. Waiting between commands costs nothing. The deadline uses a monotonic clock with a final expiry check. Process startup, cleanup, file I/O and recording the verdict can add latency. A group leader reserves the process group before each editor or check starts. A separate watchdog holds the lease and can stop that group on timeout or supervisor loss. It reports success over a private socket only after signaling the group. If the supervisor receives no confirmation, it takes responsibility for stopping the group. Startup waits at most one second for readiness. Detached descendants that deliberately leave the group need OS containment.
@@ -277,13 +316,13 @@ python3 -m dlc codex demo/notes save-once --expect "$version" --by editor \
   --prompt "Fix duplicate saves without dropping separate edits."
 ```
 
-The launcher uses [noninteractive Codex](https://developers.openai.com/codex/noninteractive/) with JSONL, ephemeral sessions, workspace-write, subagents disabled and no Git requirement in scratch. Use a build supporting the flags in [the launcher](https://github.com/htooayelwinict/lewis-ai-dlc/blob/v1.6/dlc/runner.py). Local flag checks used Codex CLI 0.179.0. Provide any required authentication through the approved profile. The controller strips inherited environment secrets. Model use can require network and incur costs. The hook itself makes no network or model calls.
+The launcher uses [noninteractive Codex](https://developers.openai.com/codex/noninteractive/) with JSONL, ephemeral sessions, workspace-write, subagents disabled and no Git requirement in scratch. Use a build supporting the flags in [the launcher](https://github.com/htooayelwinict/lewis-ai-dlc/blob/v1.7/dlc/runner.py). Local flag checks used Codex CLI 0.179.0. Provide any required authentication through the approved profile. The controller strips inherited environment secrets. Model use can require network and incur costs. The hook itself makes no network or model calls.
 
 `hook-config` emits one synchronous catch-all `PreToolUse` handler. The runner supplies `DLC_PROJECT`, `DLC_BEHAVIOR` and `DLC_RUN`. The handler validates the live record, lease, deadline and scratch directory before atomically claiming one `apply_patch` call, which can cover multiple files. Shell access is limited to literal `pwd`, `ls`, `ls -l`, `ls -la` and `cat`, `head`, `tail` or `wc -l` with one simple relative file. It denies other local model tools, MCP calls and unrecognized inputs. Direct `hook` reads the same event on stdin. Denials return structured JSON and exit 2 with a reason on stderr. Missing or stale configuration blocks launch. A change without a recorded claim cannot verify.
 
 ## Trusted GitHub merge check
 
-Keep the trusted gate separate from the public [CI workflow](https://github.com/htooayelwinict/lewis-ai-dlc/blob/v1.6/.github/workflows/ci.yml). CI runs this repository's offline tests on a [hosted arm64 runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) with read-only contents access and [pinned checkout](https://github.com/actions/checkout/commit/de0fac2e4500dabe0009e67214ff5f5447ce83dd) without persisted credentials. It never receives the authoritative store or runner secrets.
+Keep the trusted gate separate from the public [CI workflow](https://github.com/htooayelwinict/lewis-ai-dlc/blob/v1.7/.github/workflows/ci.yml). CI runs this repository's offline tests on a [hosted arm64 runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) with read-only contents access and [pinned checkout](https://github.com/actions/checkout/commit/de0fac2e4500dabe0009e67214ff5f5447ce83dd) without persisted credentials. It never receives the authoritative store or runner secrets.
 
 Binding, export and gating check evidence outside the database transaction. Each operation confirms the expected version again before recording or returning a verdict. A concurrent hold or other state change invalidates the pending operation.
 

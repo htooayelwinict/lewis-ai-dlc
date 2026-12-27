@@ -67,14 +67,23 @@ class Guidance(unittest.TestCase):
         from dlc.__main__ import parser
         import shlex
         readme = (ROOT / "README.md").read_text()
-        self.assertIn("--branch v1.6 ", readme)
-        self.assertIn("refs/tags/v1.6^{commit}", readme)
+        self.assertIn("--branch v1.7 ", readme)
+        self.assertIn("refs/tags/v1.7^{commit}", readme)
         self.assertNotIn("no published tag", readme)
         cli = (ROOT / "CLI.md").read_text()
         links = re.findall(r"lewis-ai-dlc/blob/([^/]+)/([^)]+)\)", cli)
         self.assertGreaterEqual(len(links), 4)
         for tag, path in links:
-            self.assertEqual(tag, "v1.6")
+            self.assertEqual(tag, "v1.7")
             self.assertTrue((ROOT / path).is_file(), path)
         commands = re.findall(r"^python3 -m dlc (source verify .+)$", cli, re.M)
         self.assertEqual([len(parser().parse_args(shlex.split(cmd)).finding) for cmd in commands], [1, 2])
+
+    def test_tracking_and_recovery_are_portable(self):
+        skill = (ROOT / "SKILL.md").read_text()
+        for section in ("change-tracking-and-learning", "autonomous-recovery"):
+            self.assertIn("WORKFLOW.md#" + section, skill)
+        cli = (ROOT / "CLI.md").read_text()
+        for command in ("journal start", "journal append", "journal check", "journal show",
+                        "--feature-path", "--approval", "--feature "):
+            self.assertIn(command, cli)

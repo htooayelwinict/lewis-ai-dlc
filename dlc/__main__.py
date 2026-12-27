@@ -6,7 +6,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import hook, ledger, policy, runner
+from . import hook, journal, ledger, policy, runner
 from .ledger import database, key, location, read, require, save
 
 
@@ -14,6 +14,7 @@ def parser():
     cli = argparse.ArgumentParser(prog="python3 -m dlc", allow_abbrev=False)
     cli.add_argument("--state", default=os.getenv("DLC_STATE"), help="absolute runner state directory")
     commands = cli.add_subparsers(dest="action", required=True)
+    journal.commands(commands)
     commands.add_parser("init", help="create a new private store once")
     commands.add_parser("hook-config", help="print hooks.json for a dedicated Codex profile")
     commands.add_parser("hook", help="handle a PreToolUse event from stdin")
@@ -62,6 +63,8 @@ def parser():
             cmd.add_argument("--repo", required=True, type=Path)
             cmd.add_argument("--owner", required=True)
             cmd.add_argument("--reviewer", required=True)
+            cmd.add_argument("--feature-path", action="append", help="exact permitted replacement file")
+            cmd.add_argument("--approval", help="owner approval reference for one feature recovery")
             cmd.add_argument("--original", required=True, type=Path)
             cmd.add_argument("--preserve", required=True, action="append", metavar="NAME=FILE")
             cmd.add_argument("--seconds", default=300, type=float, help="per invocation")
@@ -89,6 +92,8 @@ def parser():
             choice = cmd.add_mutually_exclusive_group(required=True)
             choice.add_argument("--structural" if action == "review" else "--scope", dest="decision")
             choice.add_argument("--decline", action="store_const", dest="decision", const="decline")
+            if action == "review":
+                choice.add_argument("--feature", type=Path, help="independently reviewed recovery JSON")
         if action == "bind":
             cmd.add_argument("--head", required=True)
         if action == "recheck":
@@ -124,6 +129,11 @@ def dispatch(args):
     if action == "init":
         ledger.init(root)
         return {"state": str(root)}
+    if action == "journal":
+        return journal.dispatch(root, args)
+    if action == "review" and args.feature:
+        require(args.feature.stat().st_size <= 65536, "recovery proposal exceeds 64 KiB")
+        proposal = json.loads(args.feature.read_bytes())
     if action == "hook-config":
         with database(root):
             return hook.config(root)
@@ -163,7 +173,9 @@ def dispatch(args):
             version = policy.finding(db, record, args.by, args.id, args.evidence)
         if action == "hold":
             version = policy.hold(db, record, args.by, args.evidence)
-        if action in ("review", "authorize"):
+        if action == "review" and args.feature:
+            version = policy.feature_review(db, record, args.by, proposal, args.evidence)
+        elif action in ("review", "authorize"):
             version = policy.decide(db, record, action, args.by, args.decision, args.evidence)
         if action == "reconcile":
             version = runner.reconcile(root, db, record, args.by, args.evidence)
@@ -190,6 +202,8 @@ def main(argv):
             sys.stdout.buffer.write(output)
             return 0
         print(json.dumps(output, sort_keys=True))
+        if args.action == "journal" and args.operation == "check":
+            return int(not output["complete"])
         if args.action == "source" and args.operation == "verify":
             return int(output["status"] not in ("passed", "running"))
         if args.action == "task":

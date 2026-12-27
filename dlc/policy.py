@@ -12,7 +12,7 @@ NEXT = {
     "running": "Wait for the supervisor. Reconcile only after proving the invocation stopped.",
     "paused": "No product verdict. The owner must investigate and reconcile before another launch.",
     "evidence_required": "Reproduce the failure and attach a fresh trace challenging the assumption.",
-    "review_required": "Stop patching. The independent reviewer must assess the related failures.",
+    "review_required": "Stop patching. Map blockers, test assumptions and compare alternatives for independent review.",
     "authority_required": "The owner must grant one scoped replacement or decline.",
     "redesign_ready": "Run the single approved design replacement. Failure is terminal.",
     "terminal": "Stop autonomous changes. Escalate the evidence and remaining decision to the owner.",
@@ -50,6 +50,12 @@ def status(version, record):
         result["next"] = "Expired reservation. Inspect the process and reconcile. Never retry blindly."
     if phase == "evidence_required" and record.get("diagnostic"):
         result["next"] = "Use evidence to attach a new trace and challenge the failed assumption."
+    if "feature" in policy and not record.get("revoked"):
+        result["feature"] = policy["feature"]
+        if phase == "review_required":
+            result["next"] += " Use review --feature for an in-scope feature cause or --structural for owner review."
+    if record.get("recovery"):
+        result["recovery"] = record["recovery"]
     return result
 
 
@@ -69,10 +75,18 @@ def reserve(db, record, attempt, actor, hypothesis, mode, scratch, target=None):
     elif diagnostic:
         require(record["phase"] in {"ready", "evidence_required", "review_required", "redesign_ready"},
                 NEXT[record["phase"]])
+        if record.get("diagnostic"):
+            for event in reversed(record["events"]):
+                if event["event"] == "finished":
+                    break
+                if event["event"] == "reserved" and event["mode"] == "diagnose":
+                    require(event["hypothesis"] != hypothesis, "use existing diagnostic evidence")
     else:
         require(redesign or (record["phase"] == "ready" and record["failures"] < 2),
                 NEXT[record["phase"]])
         require(not reviewer, "reviewer cannot author a repair")
+        if redesign and record.get("recovery"):
+            require(hypothesis == record["recovery"]["selected"], "use the reviewed strategy as --why")
         tested = {e["result"]["id"] for e in record["events"]
                   if e["event"] == "finished" and e["result"].get("tested")}
         require(all(e["hypothesis"] != hypothesis for e in record["events"]
@@ -222,11 +236,15 @@ def hold(db, record, actor, detail):
     require(actor in (record["policy"]["owner"], record["policy"]["reviewer"]),
             "only the owner or reviewer can place a hold")
     previous = record["phase"]
-    require(previous in {"ready", "evidence_required", "verified", "bound",
-                         "authority_required", "redesign_ready"}, NEXT[previous])
+    pending = previous == "review_required" and "feature" in record["policy"] and not record.get("revoked")
+    require(pending or previous in {"ready", "evidence_required", "verified", "bound",
+                                   "authority_required", "redesign_ready"}, NEXT[previous])
     used = record.get("last_result", {}).get("redesign")
     record.pop("head", None)
     record.pop("scope", None)
+    if "feature" in record["policy"]:
+        record["revoked"] = True
+        record.pop("recovery", None)
     record.update(phase="terminal" if used else "review_required", reason=note(detail))
     return save(db, record, "hold", by=actor, previous=previous, evidence=note(detail))
 
@@ -246,6 +264,34 @@ def finding(db, record, actor, code, detail):
     elif previous and phase != "review_required":
         record.update(phase="review_required", reason=reason)
     return save(db, record, "finding", by=actor, code=code, detail=note(detail), revision=current)
+
+
+def feature_review(db, record, actor, proposal, detail):
+    """Use an owner's prior grant only after a separate reviewer confirms a feature cause."""
+    rules = record["policy"]
+    require(record["phase"] == "review_required" and actor == rules["reviewer"],
+            "feature recovery requires the designated independent reviewer after a stop")
+    require("feature" in rules and not record.get("revoked") and not record.get("recovery"),
+            "no available feature approval")
+    required = {"blockers", "assumption", "cause", "options", "selected", "rationale", "prevention"}
+    require(isinstance(proposal, dict) and set(proposal) == required, "incomplete recovery proposal")
+    for field in ("blockers", "options"):
+        items = proposal[field]
+        require(isinstance(items, list) and items, "list blockers and alternatives")
+        proposal[field] = [note(item) for item in items]
+    for field in required - {"blockers", "options"}:
+        proposal[field] = note(proposal[field])
+    options = proposal["options"]
+    require(len({item.casefold() for item in options}) >= 2 and proposal["selected"] in options,
+            "compare distinct options and select one")
+    require(all(e["hypothesis"].casefold() != proposal["selected"].casefold()
+                for e in record["events"] if e["event"] == "reserved" and e["mode"] in ("run", "codex")),
+            "select a different strategy")
+    grant = rules["feature"]
+    record.update(phase="redesign_ready", scope=grant["paths"], recovery=proposal,
+                  reason=proposal["cause"])
+    return save(db, record, "review", by=actor, decision="feature", recovery=proposal,
+                approval=grant["approval"], paths=grant["paths"], evidence=note(detail))
 
 
 def decide(db, record, action, actor, decision, detail):

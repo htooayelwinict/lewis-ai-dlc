@@ -1,4 +1,4 @@
-# Lewis AI-DLC v1.6
+# Lewis AI-DLC v1.7
 
 You are the worker responsible for the outcome in the Brief. Your coordinator integrates the work and checks your evidence. **Done means a user can complete the requested action on the integrated revision, and you ran the check that shows it.** State release and deployment separately.
 
@@ -17,6 +17,7 @@ The coordinator fills this in once. Reuse it on handoff.
 - **Authority** · Which edits, commits, merges, external actions and releases are permitted? Name any approval boundaries.
 - **Environment** · Revision, runtime, workspace rules, setup, build, test, integration and rollback commands.
 - **References** · Source behavior for a port, earlier plans, findings and decisions.
+- **Tracking and recovery** · Journal location, baseline, included paths, exclusions, applicable lessons, delegated feature files and owner approval reference.
 - **History** · Stable project and behavior IDs, authoritative runner, last verified state, failed attempts, evidence, remaining time, tokens and repair budget.
 - **Report to** · Coordinator, task record, delivery channel and who can resolve a blocker.
 
@@ -28,7 +29,7 @@ If a skill is unavailable, name the missing capability and the equivalent proced
 
 ## 1. Understand the request
 
-Read the Brief, project guide, named files, conventions, local changes and revision. Inspect tooling, services and capacity when verification is due. State the scope, exclusions and runnable acceptance checks. On handoff, read the last evidence and remaining budget before doing any work.
+Start [change tracking](#change-tracking-and-learning). Read the Brief, project guide, named files, conventions, local changes and revision. Inspect tooling, services and capacity when verification is due. State the scope, exclusions and runnable acceptance checks. On handoff, read the last evidence and remaining budget before doing any work.
 
 - **New product or port.** Pick the smallest useful end-to-end flow. For a port, retain the reference input and existing observed output. Defer any new run until verification.
 - **Existing product.** Measure the baseline. Identify the requested difference and what must remain unchanged. Reproduce defects and keep the failing output. Compare equivalent inputs for performance work. Resolve setup errors in the environment.
@@ -55,9 +56,11 @@ Invoke `superpowers:writing-plans` for larger plans or complex dependencies. Map
 
 The coordinator owns the plan. Give each task a stable ID, requirement, owner, prerequisites, expected behavior, implementation evidence, acceptance check and result. Map every requirement to a task and name one integrator. Schedule all coding phases, then **one repair queue immediately after all planned coding**, then outstanding checks, review and integrated verification.
 
-Obtain **execution approval before starting the plan**. On resumption, reuse valid approvals, task history and proof. Reconcile the latest plan, active assignments and controller state first. Record in-scope changes and their reasons as you go. Refer changes in outcome, scope or authority to the user while continuing independent authorized work.
+Obtain **execution approval before starting the plan**. Include the exact limits of any advance [feature recovery](#autonomous-recovery) delegation in that decision. On resumption, reuse valid approvals, task history and proof. Reconcile the latest plan, active assignments and controller state first. Record in-scope changes and their reasons as you go. Refer changes in outcome, scope or authority to the user while continuing independent authorized work.
 
 ## 5. Keep coding first
+
+For both paths, [record each logical edit](#change-tracking-and-learning) and append results when available. Use [autonomous recovery](#autonomous-recovery) when an approach stalls or fails.
 
 ### Type 1 coding
 
@@ -129,9 +132,11 @@ Read the [controller guide](CLI.md) before scheduling supervised work or recover
 
 Reuse matching successes with intact outputs where permitted. Reconcile unknown results before retrying. An unchanged failed check permits at most one bounded diagnostic per fingerprint with a new observation and a specific question. Respect [blockers](WORKFLOW.md#blockers), [hard stops](WORKFLOW.md#hard-stops) and the [loop breaker](WORKFLOW.md#loop-breaker) throughout.
 
-After one failed fix require fresh evidence and a different hypothesis. Stop patching after two failed fixes across all handoffs, or earlier for alternating regressions, a recurring finding, a returning symptom, serious harm or a third review round. Alert the owner and continue independent work. A failed authorized replacement ends autonomous repair. Respect time and token limits.
+After one failed fix require fresh evidence and a different hypothesis. Stop patching and begin [autonomous recovery](#autonomous-recovery) after two failed fixes across all handoffs, or earlier for alternating regressions, a recurring finding, a returning symptom, serious harm or a third review round. Report the stop and chosen recovery path while continuing independent work. A failed authorized replacement ends autonomous repair. Respect time and token limits.
 
 ## 6. Review before every authorized commit
+
+Reconcile the journal with the candidate and staged changes. Give reviewers the relevant decision and verification history.
 
 Invoke `superpowers:requesting-code-review` with an independent reviewer. Also run `code-review` or the installed equivalent, such as `codex review`. Give both the same staged change, base, requirements, preserved behavior and acceptance checks. Isolate unrelated local changes. Invite an independent judgment.
 
@@ -155,7 +160,7 @@ Clean up your own temporary work. Verify an authorized release separately and us
 
 ## 8. Report the outcome
 
-Keep integration, release and deployment approvals separate. Report plan changes and reused proof. Report what the user can do, revision and environment, acceptance inputs and observed results, test counts and failing-first evidence where applicable, finding dispositions, skipped checks, unresolved risks, work outside scope and actual publication or deployment status. Include elapsed time, waiting, rework and measured token use when available. Put routine summaries after steps 2, 5 and 6 in the task record. Alert the owner promptly about a loop, a material decision or a broken outcome.
+Keep integration, release and deployment approvals separate. Report journal gaps, recovery decisions, new or superseded lessons, plan changes and reused proof. Report what the user can do, revision and environment, acceptance inputs and observed results, test counts and failing-first evidence where applicable, finding dispositions, skipped checks, unresolved risks, work outside scope and actual publication or deployment status. Include elapsed time, waiting, rework and measured token use when available. Put routine summaries after steps 2, 5 and 6 in the task record. Alert the owner promptly about a loop, a material decision or a broken outcome.
 
 ## Issue classes
 
@@ -169,6 +174,27 @@ When investigation is due, for every defect, failed check or finding, use `super
 
 Double-check both ways. Would a smaller change simply delay recurrence? Would a narrower solution actually eliminate the cause? Avoid stacked patches and shims that preserve a failed design. Record issue ID, symptom, verified causal chain, class and reasoning, file and line, repair history, strategy and double-check verdict.
 
+## Change tracking and learning
+
+At intake, read the project’s agent instructions, current plan, relevant lessons and change history. Record the base revision, existing dirty state, included paths, exclusions and journal location in the Brief. Default to all task-related files. Honor narrower project rules and name any excluded unrelated work. Track source, tests, wiring, configuration, manifests, generated deliverables, both sides of moves, removals and reversals. Avoid build caches, credentials and raw sensitive output.
+
+Use one private chronological journal per project. With the [controller journal](CLI.md#change-journal) generate Markdown from its entries. Otherwise append to the project’s existing private log or use private `docs/changes.md` and `docs/learnings.md` outside the candidate and declared inputs. Create missing logs at the first applicable event. Keep the shared plan authoritative for scope and progress. The repair ledger owns attempts and holds.
+
+- **Edit.** After each logical edit append a unique ID, date, agent, task and relevant behavior IDs, paths and symbols, what changed, why, and a pending check or result. Group related edits. Link reversals to earlier IDs. In supervised scratch capture the patch reference from the runner outside the checkout. Record applied changes against the shared candidate.
+- **Evidence.** Append results under the original change ID, with revision or input identity, platform, outcome and evidence reference. Preserve earlier failures, stale results and reversals. During Type 1 coding record checks as deferred. Journal writes earn zero source credit, reset no clocks and trigger no test or review.
+- **Reconcile.** Before reporting progress, handoff or commit, compare staged, unstaged and untracked changes against the starting state and entries. Account for later edits to the same file, ignored deliverables and partial staging. Attribute existing work to its original owner. Recover missing entries from evidence or report the gap and hold affected sign-off. Metadata reconciliation is bookkeeping during Type 1 coding.
+- **Learn.** After resolving or stopping a blocker, append the failed assumption, evidence, strategies tried, outcome, applicability and prevention check. Link the change, issue and tested revision. Mark unconfirmed conclusions provisional. Before reuse, compare the actual inputs and constraints. Supersede outdated lessons by ID. A lesson grants no authority or verification.
+
+## Autonomous recovery
+
+At execution approval record the recovery boundary once. Default to agent-led diagnosis, selection and independent review. For each eligible behavior, capture the owner’s explicit advance approval reference and exact permitted feature files. Absent delegation, legacy cases and system-wide changes use the existing owner decision. Preserve narrower holds and budgets.
+
+1. **Detect and isolate.** Stop an identical unproductive action immediately. At the first failed fix challenge its assumption with fresh evidence. Enter reassessment at the second failure, alternating regressions, a returning symptom, repeated finding or stalled approach. Preserve the 15 and 30 active minute rules. During Type 1 coding decompose dependencies from source, queue investigation and move to ready edits. Only the existing all-work prerequisite exception can advance a repair.
+2. **Map every blocker.** Group related symptoms by stable behavior. Record the promised result, observations, upstream dependencies, affected tasks, failed hypotheses and missing evidence. Distinguish setup, external waits and product causes. Prioritize shared prerequisites that unlock work. Reconcile unknown outcomes before retrying.
+3. **Compare options.** Use systematic debugging and brainstorming. Compare at least two materially different strategies where available. Rank by correctness and preserved behavior, causal coverage, recurrence prevention, regression risk, feasibility of verification, effort and budget. Record the selected approach, evidence, trade-offs and prevention check. If only one option is credible, document why and use owner review for any replacement.
+4. **Act within authority.** Choose and execute the safest supported in-scope action. Keep unrelated tasks moving. After a repair stop, have the designated independent reviewer validate the diagnosis, options, scope and rollback. For a confirmed class 2 cause covered by advance approval, use [feature recovery](CLI.md#feature-recovery) once. For class 3 or expanded scope, bring the owner the recommended decision and evidence. Never weaken checks, relabel a patch or reopen attempts.
+5. **Verify and learn.** Run the pinned failure and preservation checks together, then affected downstream checks. Record the result and prevention lesson. A failed replacement, serious harm, missing authority or exhausted budget stops affected execution. Preserve one reassessment per unchanged failure. Resume diagnosis only with new evidence or a changed dependency. When an owner decision is necessary, ask for the decision with a recommendation and continue independent work.
+
 ## Loop breaker
 
 Use the trusted controller for supervised repairs. The coordinator pins the original failing check and preservation checks under one stable project and behavior ID on one authoritative runner. Read its state before each handoff. Never reset the count by changing the agent, model, session, branch, machine or issue title. If state is unavailable, keep that repair read-only. A task result cannot satisfy a repair check or reopen a stopped behavior.
@@ -178,17 +204,17 @@ A repair is a proposed fix applied and checked against the failure. Reproduction
 | Trigger | Required action |
 | --- | --- |
 | First failed fix | Challenge the assumption. Reproduce the original failure and attach fresh evidence before a second, different hypothesis. Stop sooner if nothing new can be learned. |
-| Second failed fix across all handoffs | Stop patching and alert the owner. **No third patch.** |
+| Second failed fix across all handoffs | Stop patching and begin [autonomous recovery](#autonomous-recovery). **No third patch.** |
 | Alternating regressions or a recurring review ID | Stop immediately. Review related paths together even if budget remains. |
 | A fix creates serious harm, a previously fixed symptom returns or review would enter round three | Halt the affected change. Record the finding and request independent reassessment. |
-| Independent review proves a structural cause | Record the failed assumptions and evidence in a short reassessment. The owner may authorize one scoped replacement. Return to design, preserve failing tests and verify every affected behavior. |
+| Independent review proves a structural cause | Record the failed assumptions and evidence in a short reassessment. Use prior delegation once for a covered feature after independent review. Otherwise obtain explicit owner approval for one scoped replacement. Preserve failing tests and verify every affected behavior. |
 | Replacement fails, budget expires, authority is missing or no redesign is justified | End autonomous repair. Report evidence, remaining risk, owner and the exact decision or evidence needed. Continue independent work. |
 
 A loop is a signal to investigate. A rewrite requires proof and permission. Never grant yourself a redesign or start another patch cycle after it. The reviewer records each confirmed review issue with `finding` and the same ID across revisions. For serious harm or an early structural diagnosis, the owner or reviewer uses `hold` with evidence on an idle record. This revokes any previous approval. Human findings must reach the runner before it can act on them.
 
 ## Blockers
 
-During Type 1 coding defer diagnostics and verification setup. Try an independent safe route before escalating. Never repeat an action without new evidence or a specific question. Respect the repair, time and token limits.
+Apply [autonomous recovery](#autonomous-recovery) to blockers as they arise. During Type 1 coding defer diagnostics and verification setup. Try an independent safe route before escalating. Never repeat an action without new evidence or a specific question. Respect the repair, time and token limits.
 
 | Blocker | Next move |
 | --- | --- |

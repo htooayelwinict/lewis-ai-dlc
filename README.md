@@ -1,6 +1,8 @@
-# Lewis AI-DLC v1.6
+# Lewis AI-DLC v1.7
 
 Approve the design, then approve execution of one phased plan. For Type 1 new builds and ports, write and assemble all planned source before anyone runs routine checks or investigates the shared repair queue. Existing products retain baseline and reproduction checks. [See five scheduling decisions](EXAMPLES.md#five-scheduling-decisions).
+
+Keep a [private change journal](WORKFLOW.md#change-tracking-and-learning) that ties each edit to a task, agent, reason and verification result. Use [autonomous recovery](WORKFLOW.md#autonomous-recovery) to investigate blockers, compare strategies and retain lessons for the next session.
 
 **Two failed fixes end the patch cycle.** The controller checks the shared record before launching a repair. A third patch must be refused before it can run. A handoff never resets the count.
 
@@ -8,20 +10,20 @@ Approve the design, then approve execution of one phased plan. For Type 1 new bu
 
 ## Install or upgrade
 
-Use Bash to fetch the exact `v1.6` tag and stage the portable skill for inspection.
+Use Bash to fetch the exact `v1.7` tag and stage the portable skill for inspection.
 
 ```bash
 set -eu
 stage=$(mktemp -d)
-git clone --depth 1 --branch v1.6 https://github.com/htooayelwinict/lewis-ai-dlc.git "$stage/controller"
+git clone --depth 1 --branch v1.7 https://github.com/htooayelwinict/lewis-ai-dlc.git "$stage/controller"
 cd "$stage/controller"
-test "$(git rev-parse HEAD)" = "$(git rev-parse refs/tags/v1.6^{commit})"
+test "$(git rev-parse HEAD)" = "$(git rev-parse refs/tags/v1.7^{commit})"
 mkdir "$stage/lewis-ai-dlc"
 cp SKILL.md WORKFLOW.md CLI.md PRACTICES.md EXAMPLES.md "$stage/lewis-ai-dlc/"
 printf 'Skill ready in %s/lewis-ai-dlc\n' "$stage"
 ```
 
-Inspect the five files and place the entire `lewis-ai-dlc` folder in your agent’s skills directory (for example, `~/.codex/skills/`). For an upgrade, back up the old folder outside discovery, preserve local requirements and replace the folder as a unit. Reload skills and open the workflow through [SKILL.md](SKILL.md). Confirm v1.6, the Brief and both approvals. Restore the backup to roll back. Without skill discovery, give the agent the full workflow directly.
+Inspect the five files and place the entire `lewis-ai-dlc` folder in your agent’s skills directory (for example, `~/.codex/skills/`). For an upgrade, back up the old folder outside discovery, preserve local requirements and replace the folder as a unit. Reload skills and open the workflow through [SKILL.md](SKILL.md). Confirm v1.7, the Brief and both approvals. Restore the backup to roll back. Without skill discovery, give the agent the full workflow directly.
 
 Use the trusted source checkout for the [controller](CLI.md) and offline trials. Enroll Type 1 projects only on a compatible controller. Never downgrade while tracking a project. Keep the authoritative runner, store, IDs, pinned baseline, budgets and repair history. Never initialize another ledger for ongoing work. Installation grants no hook trust, remote access or permission to act.
 
@@ -67,8 +69,8 @@ Use [Superpowers](https://github.com/obra/superpowers) in your agent environment
 | What happened | What happens next |
 | --- | --- |
 | The first fix failed | Write down which assumption failed. A second fix requires new evidence. |
-| The second fix failed, two fixes undo each other, or a review finding recurs | Stop patching. Alert the owner and get an independent diagnosis. |
-| The evidence shows that the design is at fault | With independent confirmation and explicit owner approval, replace the faulty design once within scope and run all affected checks together. |
+| The second fix failed, two fixes undo each other, or a review finding recurs | Stop patching. Map shared blockers, challenge failed assumptions and have an independent reviewer check the selected alternative. |
+| The evidence shows that the design is at fault | Use one independently reviewed replacement under advance feature approval. Obtain a separate owner decision for system-wide changes. Verify all affected checks together. |
 | The replacement fails or there is no justified way forward | Escalate the affected issue with its evidence. Continue independent work. |
 
 The limit applies to a proposed fix tested against the failure. Reproducing a bug, inspecting a trace or rerunning a diagnostic does not spend an attempt. A repeated review finding must be recorded under the same identifier.

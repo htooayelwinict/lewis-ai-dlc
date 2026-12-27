@@ -1,20 +1,24 @@
-# Lewis AI-DLC v1.6 · Applying the workflow
+# Lewis AI-DLC v1.7 · Applying the workflow
 
 Keep the core rules for every change. Use the practices below where they save time or address a real risk. Reuse existing project tooling and records.
 
 ## What changed and why
 
-| Input | Keep | How v1.6 uses it |
+| Input | Keep | How v1.7 uses it |
 | --- | --- | --- |
 | Lewis v0.1 | The eight steps, named skills, independent review, issue classes, four-phase diagnosis, blockers, hard stops and full Brief. | Invoke each skill at its decision point. Leave a short record of the result. One full review and one focused check of fixes keep review bounded. |
 | Selected research | Small, observable changes, executable checks, preserved behavior, isolated parallel work and measured feedback. | Use the practices below when they reduce delay or address risk. |
 | Lewis v1.2 | Two paths for implementation, a shared repair budget and speed measured through integration. | For Type 1, run the first real flow after assembly and queued repairs. Keep a failing regression before fixing a defect. Continue independent work. |
-| Lewis v1.3 | A local controller for supervised repairs. | Reserve an attempt before launch, verify the resulting change against fixed checks and reject a third patch across handoffs. Require independent review and a separate owner decision for one redesign. |
+| Lewis v1.3 | A local controller for supervised repairs. | Reserve an attempt before launch, verify the resulting change against fixed checks and reject a third patch across handoffs. Require independent review and owner authority for one redesign. |
 | Lewis v1.4 | Measured speed on both implementation paths. | Pin trusted tasks, reuse verified builds, admit independent work and start the full task only after focused work passes. |
 
 Obtain design approval before planning and execution approval before starting. Update the same plan as evidence changes.
 
 Three old defaults have changed. New builds and ports include test code but defer routine execution for everyone. Flaky reproduction needs a question and a time limit instead of a quota of 20 repeats. A loop triggers immediate reassessment, with replacement only for a proven structural cause. A generic skill cannot extend the two-fix ceiling.
+
+## Reusing evidence across sessions
+
+Read the [change journal](WORKFLOW.md#change-tracking-and-learning) before touching a previously repaired path. Compare the old symptom, input identity and preservation cases. A prior conclusion is useful only while those assumptions hold. Append contrary evidence under a new ID. During [recovery](WORKFLOW.md#autonomous-recovery), distinguish a new strategy from a renamed failed one by identifying which causal assumption changed and which test would disprove it.
 
 ## Research crosswalk
 
