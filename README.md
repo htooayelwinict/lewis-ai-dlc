@@ -1,4 +1,4 @@
-# Lewis AI-DLC v1.7
+# Lewis AI-DLC v1.8
 
 Approve the design, then approve execution of one phased plan. For Type 1 new builds and ports, write and assemble all planned source before anyone runs routine checks or investigates the shared repair queue. Existing products retain baseline and reproduction checks. [See five scheduling decisions](EXAMPLES.md#five-scheduling-decisions).
 
@@ -10,7 +10,9 @@ Keep a [private change journal](WORKFLOW.md#change-tracking-and-learning) that t
 
 ## Install or upgrade
 
-Use Bash to fetch the exact `v1.7` tag and stage the portable skill for inspection.
+For v1.8 use a persistent checkout of this revision. Run `python3 -B -m dlc setup --global` there and restart Codex and Claude Code. This adds managed startup instructions for both agents. They run project setup on the first authorized development task and resume. [Project setup and checks](CLI.md#project-setup)
+
+The previous v1.7 release can be staged for inspection with Bash.
 
 ```bash
 set -eu

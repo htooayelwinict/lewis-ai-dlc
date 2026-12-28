@@ -1,8 +1,8 @@
-# Lewis AI-DLC v1.7 controller
+# Lewis AI-DLC v1.8 controller
 
 The [workflow](WORKFLOW.md) governs direct shell actions and every agent. Keep the authoritative store. The optional Type 1 tracker guards this controller’s routine launches. Unenrolled and existing-product plans keep their previous behavior.
 
-Run `python3 -m dlc` from a **trusted copy of this controller**. The runner owns the repair record, launches one editor, checks the actual changes and exports a verified Git patch. It never commits, pushes, opens a port or updates the active worktree.
+Run `python3 -m dlc` from a **trusted copy of this controller**. The runner owns the repair record, launches one editor, checks the actual changes and exports a verified Git patch. Only explicit project setup writes managed instruction files in the active worktree. Repair commands operate in scratch.
 
 Use Git and Python 3.11+ on Linux, or Python 3.13+ on macOS with POSIX `waitid`, `WNOWAIT`, process groups and `flock`. There are no Python package dependencies. Check `python3 --version` in the same shell that will run the tests. On macOS, an older system Python may lack the required APIs. Put the compatible interpreter first on the test shell's `PATH` so the fixtures use it too. Keep the temporary directory and controller state outside Git worktrees.
 
@@ -79,6 +79,23 @@ ssh runner 'cd "$HOME/tools/lewis-ai-dlc" && DLC_STATE="$HOME/.local/state/dlc-r
 ```
 
 Use the runner's actual paths. Never copy, synchronize or mount a live database between machines. When disconnected, defer that behavior. The runner uses short SQLite transactions and a per-attempt lease. A durable reservation precedes the process. Work on other behaviors can continue.
+
+## Project setup
+
+From a trusted, persistent v1.8 controller checkout run the first command once per upgrade. It installs the startup instructions in `~/.codex/AGENTS.md` and `~/.claude/CLAUDE.md` with this interpreter and controller location. Reapply after moving either. Agents follow these instructions when their clients load them. There is no background file watcher.
+
+```sh
+python3 -B -m dlc setup --global
+python3 -B -m dlc setup --global --check
+python3 -B -m dlc setup --repo "$PROJECT_ROOT"
+python3 -B -m dlc setup --repo "$PROJECT_ROOT" --check
+```
+
+The project commands maintain one marked block in each root instruction file and report the record paths. Use an absolute project root. An existing `docs/plan.md` and Git-ignored `docs/progress.md`, `docs/changes.md`, `docs/blockers.md` and `docs/learnings.md` are reused. Check that these files are outside declared inputs. Pass `--record changes=docs/sdk-changes.md` or other existing custom paths at first setup. Keep private records out of tracked files and build inputs. New files default to a private workspace directory under `~/.local/state/lewis-ai-dlc/` keyed by the resolved root. Keep the returned mapping across sessions. When moving a workspace, recover the original records first.
+
+On first setup with an authoritative runner, use its existing `DLC_STATE` and add `--project org/name` to reuse or start the controller journal. Confirm any prior enrollment before starting. Use journal entries for changes and lessons and the original plan for work status. Run `progress PROJECT` for Type 1 source progress or, without enrollment, the pinned verification board. Portable projects use their private records. Setup captures a new journal baseline before publishing instructions. Log the setup edits with `journal append` and repeat `setup --check` to clear these gaps. Existing approvals, attempts and task identities carry over.
+
+Check mode writes nothing. Exit 0 means ready, 1 reports gaps and 2 signals a configuration or recovery error. Setup cannot attest to agent compliance or infer semantic progress from Markdown. Include instruction changes when selecting verification inputs. Restore prior user-owned text from backup or remove just the marked blocks to disable startup instructions.
 
 ## Change journal
 

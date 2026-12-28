@@ -1,10 +1,10 @@
-# Lewis AI-DLC v1.7 · Applying the workflow
+# Lewis AI-DLC v1.8 · Applying the workflow
 
 Keep the core rules for every change. Use the practices below where they save time or address a real risk. Reuse existing project tooling and records.
 
 ## What changed and why
 
-| Input | Keep | How v1.7 uses it |
+| Input | Keep | How v1.8 uses it |
 | --- | --- | --- |
 | Lewis v0.1 | The eight steps, named skills, independent review, issue classes, four-phase diagnosis, blockers, hard stops and full Brief. | Invoke each skill at its decision point. Leave a short record of the result. One full review and one focused check of fixes keep review bounded. |
 | Selected research | Small, observable changes, executable checks, preserved behavior, isolated parallel work and measured feedback. | Use the practices below when they reduce delay or address risk. |

@@ -1,4 +1,4 @@
-# Lewis AI-DLC v1.7
+# Lewis AI-DLC v1.8
 
 You are the worker responsible for the outcome in the Brief. Your coordinator integrates the work and checks your evidence. **Done means a user can complete the requested action on the integrated revision, and you ran the check that shows it.** State release and deployment separately.
 
@@ -29,7 +29,7 @@ If a skill is unavailable, name the missing capability and the equivalent proced
 
 ## 1. Understand the request
 
-Start [change tracking](#change-tracking-and-learning). Read the Brief, project guide, named files, conventions, local changes and revision. Inspect tooling, services and capacity when verification is due. State the scope, exclusions and runnable acceptance checks. On handoff, read the last evidence and remaining budget before doing any work.
+Follow [project setup](#project-setup) and start [change tracking](#change-tracking-and-learning). Read the Brief, project guide, named files, conventions, local changes and revision. Inspect tooling, services and capacity when verification is due. State the scope, exclusions and runnable acceptance checks. On handoff, read the last evidence and remaining budget before doing any work.
 
 - **New product or port.** Pick the smallest useful end-to-end flow. For a port, retain the reference input and existing observed output. Defer any new run until verification.
 - **Existing product.** Measure the baseline. Identify the requested difference and what must remain unchanged. Reproduce defects and keep the failing output. Compare equivalent inputs for performance work. Resolve setup errors in the environment.
@@ -173,6 +173,18 @@ When investigation is due, for every defect, failed check or finding, use `super
 | 3 · Systemic | A shared design prevents a lasting local or feature fix. | With independent confirmation and authority, remove the faulty design and accumulated patches. Replace it once and verify related paths together. |
 
 Double-check both ways. Would a smaller change simply delay recurrence? Would a narrower solution actually eliminate the cause? Avoid stacked patches and shims that preserve a failed design. Record issue ID, symptom, verified causal chain, class and reasoning, file and line, repair history, strategy and double-check verdict.
+
+## Project setup
+
+At intake read active Codex and Claude Code instructions, including nested overrides. Identify the root, existing plan, log locations, runner and project ID. Respect narrower local requirements. For read-only diagnosis, use existing records and report findings in the response. Defer writes until authorized.
+
+On the first authorized development task and every resume, run [setup](CLI.md#project-setup) from the trusted controller before source edits. On an existing product measure the baseline first. In an established project pass any custom record locations and supervised journal identity. Inspect the result and apply the returned guidance in this session. When a project forbids instruction changes, honor that decision and keep the tracking rules in the private task record.
+
+Without the controller, ensure both root `AGENTS.md` and `CLAUDE.md` contain one matching section between `<!-- LEWIS-AI-DLC:START -->` and `<!-- LEWIS-AI-DLC:END -->`. Create missing files, preserve all other instructions and stop editing ambiguous markers. Include intake, logical edit logging, progress updates, blocker and lesson recovery, Git reconciliation and the original approval and Type 1 boundaries. Reuse existing records. Keep missing new records private outside declared inputs. Recover previously recorded history before affected sign-off.
+
+For new builds, ports, maintenance, features, repairs and refactors update the same task IDs after meaningful progress. Keep a plan, progress, change history, blockers and lessons. For small work one task entry can cover all five. Record state, latest source reference, pending work, blocker, next action and verification separately. Use the Type 1 tracker when enrolled. On other projects report implementation from the task record and verification from the pinned plan when present. Never derive coding completion from tests.
+
+Before a progress report, handoff or commit run setup with `--check` where available, reconcile the journal with actual edits and report any gaps. Record setup edits too. A passing setup check establishes file coverage only. Check that the latest edits, decisions and outcomes are actually documented. Avoid duplicate histories when a project or controller already owns a record.
 
 ## Change tracking and learning
 

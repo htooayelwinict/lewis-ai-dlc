@@ -1,4 +1,4 @@
-# Lewis AI-DLC v1.7 · Worked examples
+# Lewis AI-DLC v1.8 · Worked examples
 
 These fictional examples show how to apply the [agent template](WORKFLOW.md). The expected outcomes are acceptance criteria. The [controller reference](CLI.md) covers supervised runs.
 

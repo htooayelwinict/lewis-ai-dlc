@@ -325,8 +325,6 @@ def dispatch(root, args):
                                  getattr(args, "expect", None), data, getattr(args, "repo", None))
         return source_view(root, source)
     source, versions = progress.checked(root, args.project)
-    if args.action == "progress":
-        require(source, "no source plan, recover authoritative state if enrolled")
     if source and args.action in ("next", "progress"):
         return source_view(root, source)
     if source and args.action == "task" and progress.snapshot(source)["phase"] != "verification":
@@ -340,6 +338,8 @@ def dispatch(root, args):
                 "source changed, read next")
     if args.action == "next":
         return next_work(root, record)
+    if args.action == "progress":
+        return dict(next_work(root, record), tracking="verification")
     if source:
         require(bound(source, record), "pin a verification plan for this candidate")
         require(progress.inventory(source) == source["manifest"], "source changed, reassemble candidate")

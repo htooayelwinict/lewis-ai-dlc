@@ -15,6 +15,13 @@ def parser():
     cli.add_argument("--state", default=os.getenv("DLC_STATE"), help="absolute runner state directory")
     commands = cli.add_subparsers(dest="action", required=True)
     journal.commands(commands)
+    setup = commands.add_parser("setup", allow_abbrev=False, help="prepare project tracking for Codex and Claude")
+    target = setup.add_mutually_exclusive_group(required=True)
+    target.add_argument("--repo", type=Path)
+    target.add_argument("--global", dest="user_setup", action="store_true")
+    setup.add_argument("--check", action="store_true")
+    setup.add_argument("--project", help="use this project on the configured runner")
+    setup.add_argument("--record", action="append", default=[], metavar="NAME=PATH")
     commands.add_parser("init", help="create a new private store once")
     commands.add_parser("hook-config", help="print hooks.json for a dedicated Codex profile")
     commands.add_parser("hook", help="handle a PreToolUse event from stdin")
@@ -24,7 +31,7 @@ def parser():
     plan.add_argument("--file", required=True, type=Path)
     plan.add_argument("--expect", help="current plan version for an intentional revision")
     plan.add_argument("--candidate", help="assembled Type 1 source reference")
-    commands.add_parser("progress", help="read the Type 1 source plan").add_argument("project")
+    commands.add_parser("progress", help="read Type 1 source progress or pinned verification status").add_argument("project")
     source = commands.add_parser("source", allow_abbrev=False).add_subparsers(dest="operation", required=True)
     for operation in ("enroll", "update", "assemble"):
         edit = source.add_parser(operation, allow_abbrev=False)
@@ -124,6 +131,9 @@ def gate(root, record, args):
 
 
 def dispatch(args):
+    if args.action == "setup":
+        from . import setup
+        return setup.prepare(args)
     root = location(args.state)
     action = args.action
     if action == "init":
@@ -202,6 +212,8 @@ def main(argv):
             sys.stdout.buffer.write(output)
             return 0
         print(json.dumps(output, sort_keys=True))
+        if args.action == "setup":
+            return int(not output["ready"])
         if args.action == "journal" and args.operation == "check":
             return int(not output["complete"])
         if args.action == "source" and args.operation == "verify":
