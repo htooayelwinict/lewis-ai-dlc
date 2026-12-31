@@ -98,6 +98,8 @@ The integrated revision passes the real user flow and the required checks. The r
 
 ## Speed on every change
 
+For [independent work worth delegating](WORKFLOW.md#delegating-independent-work), the lead can [list local commands](CLI.md#tool-discovery) with `python3 -m dlc discover` on the project host when the phase allows it. Discovery never runs a helper. Native subagents and editor features can be available even when the list is empty.
+
 After Type 1 assembly and repairs, or on existing work, offer routine checks only to [eligible idle Orca agents](WORKFLOW.md#optional-parallel-checks-through-orca) on stable inputs in the same worktree. Otherwise run them sequentially after coding and queued repairs. Finish focused checks before the full task. Reuse valid task results where allowed and verify integration fresh. See [how to compare results](PRACTICES.md#check-whether-the-workflow-is-faster).
 
 Run `python3 -B -m tests.benchmark --samples 30` for paired measurements of a small edit with and without supervision. See [the benchmark method and results](CLI.md#local-verification-and-timing) for what those timings include.

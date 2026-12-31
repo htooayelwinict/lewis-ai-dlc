@@ -60,6 +60,15 @@ Try `python3 -B -m tests.speed_demo --existing`. The runner pins and measures th
 
 For a larger plan, imagine two focused checks named `storage` and `display`. With eligible idle Orca agents and isolated outputs, these can overlap on stable inputs. Otherwise run them sequentially after coding and repairs. If the storage input changes during execution, inspect the stale run. A genuinely new input has its own identity. Restoring the exact earlier bytes permits one documented diagnostic on that identity. If the supervisor was lost, investigate the unknown outcome first. The full task stays blocked until both focused checks pass.
 
+## Preserving a postal code
+
+An address form drops the leading zero from `02139`. The lead owns the edit form and wants a read-only trace of import and export at revision R. After [discovery](CLI.md#tool-discovery), the lead chooses [one route](WORKFLOW.md#delegating-independent-work).
+
+- With Orca IDE, ask Orca to assign the trace once in the target workspace. Ask for the file and line where each path converts the postal code, with no edits.
+- Without usable Orca, give the same question to one permitted native helper. If none is available, ask a documented one-shot CLI only with explicit approval to invoke it and share the relevant code. Otherwise trace both paths directly.
+
+If the request times out, check the original channel before reassigning it. On the final revision, save and reopen the address, import a record and inspect an export. All three must preserve `02139` exactly. Record the result in the existing checks and journal.
+
 ## Quick checks for the person coordinating
 
 - A repeated review finding after the first fix triggers immediate reassessment, even with one attempt left.
