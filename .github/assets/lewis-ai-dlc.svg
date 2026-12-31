@@ -1,0 +1,162 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="404" viewBox="0 0 1200 404" role="img" aria-labelledby="title desc">
+  <title id="title">Lewis AI-DLC</title>
+  <desc id="desc">A coding agent workflow. An amber signal connects two terminals to a stacked controller with a verification mark.</desc>
+  <!-- Artwork for Lewis AI-DLC. Inspired by ISO-GLOW, https://isoglow.dev/
+MIT License
+
+Copyright (c) 2026 April Zhu (iso-glow: lighting, palettes, gallery shell, examples)
+Copyright (c) 2026 Tolga Cohce (iso-figure, on which iso-glow is based)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+Credit
+
+If you share, fork or build on this skill, you must keep this copyright
+notice and licence, and the credit to ISO-GLOW (https://isoglow.dev).
+
+If you post figures made with it, please credit ISO-GLOW (https://isoglow.dev).
+This part is a request, not a requirement.
+  -->
+  <defs>
+    <linearGradient id="metal" x2="0.35" y2="1">
+      <stop stop-color="#383b40"/><stop offset="1" stop-color="#181a1e"/>
+    </linearGradient>
+    <linearGradient id="light" x2="0" y2="1">
+      <stop stop-color="#fff3c2"/><stop offset=".45" stop-color="#ffad48"/><stop offset="1" stop-color="#e06e16"/>
+    </linearGradient>
+    <radialGradient id="bloom">
+      <stop stop-color="#ffa02c" stop-opacity=".6"/><stop offset="1" stop-color="#ff7300" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="10" cy="10" r="1" fill="#45484e"/>
+    </pattern>
+    <linearGradient id="fade">
+      <stop offset=".32" stop-color="#101115"/><stop offset=".7" stop-color="#101115" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="panel"><rect width="1200" height="404" rx="20"/></clipPath>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+    <path id="slot" d="M0 0v12m5-12v12m5-12v12m5-12v12m5-12v12m5-12v12m5-12v12m5-12v12" stroke="#06070a" stroke-width="2.5"/>
+    <g id="plate" stroke="#85868b" stroke-linejoin="round">
+      <path d="M-171 0v21q0 6 7 10l152 88q12 7 24 0l152-88q7-4 7-10V0" fill="#16171b"/>
+      <path d="M0 122V95L171 0v21q0 6-7 10L12 119q-6 3-12 3" fill="#0b0c10" stroke="none"/>
+      <path d="M-164 -6l152-88q12-7 24 0l152 88q12 6 0 12L12 94q-12 7-24 0L-164 6q-12-6 0-12Z" fill="url(#metal)" stroke="#c0c0c3"/>
+      <path d="M-159 0L0-92 159 0 0 92Z" fill="none" stroke-opacity=".55"/>
+      <g transform="matrix(.866 .5 0 1 -151 18)">
+        <use href="#slot"/><use href="#slot" x="42"/>
+        <rect x="105" y="1" width="53" height="10" rx="3" fill="#0c0d10" stroke="#46474a"/>
+        <path d="M112 6h12m5 0h4" stroke="#ff9a38" stroke-width="4" filter="url(#glow)"/>
+        <path d="M112 6h12m5 0h4" stroke="#ffbd66" stroke-width="3"/>
+      </g>
+      <g transform="matrix(.866 -.5 0 1 24 91)">
+        <use href="#slot"/><use href="#slot" x="42"/><use href="#slot" x="84"/><use href="#slot" x="126"/>
+      </g>
+    </g>
+    <path id="band" d="M-146 0L0-84 146 0v14L0 98-146 14Z"/>
+    <g id="lit">
+      <use href="#band" stroke="#ff8c24" stroke-width="9" fill="#ff841a" filter="url(#glow)"/>
+      <use href="#band" fill="url(#light)" stroke="#ffd389"/>
+      <path d="M-146 7L0 91 146 7" stroke="#ffe4a2" stroke-width="3" fill="none"/>
+    </g>
+    <g id="port" stroke="#ababaf" stroke-linejoin="round">
+      <path d="M-45 0v17L0 43l45-26V0Z" fill="#111318"/>
+      <path d="M-45 0L0-26 45 0 0 26Z" fill="url(#metal)"/>
+      <path d="M-36 0L0-21 36 0 0 21Z" fill="#101115" stroke="#62646b"/>
+      <path d="M-13-10L-12 0-28 1M-10 8L6 17" transform="translate(6 -2)" fill="none" stroke="#ffb760" stroke-width="3.2"/>
+      <path d="M-36 14l11 6" stroke="#ffae43" stroke-width="3"/>
+    </g>
+    <path id="route" d="M549 404l103-60v-57l82-47M1029 160l80-46V63l115-66"/>
+    <style>
+      @media (prefers-reduced-motion: no-preference) {
+        .packet { animation: relay 5s linear infinite }
+        @keyframes relay { to { stroke-dashoffset: -310 } }
+      }
+    </style>
+  </defs>
+  <g clip-path="url(#panel)">
+    <rect width="1200" height="404" fill="#101115"/>
+    <rect width="1200" height="404" fill="url(#dots)" opacity=".64"/>
+    <rect width="1200" height="404" fill="url(#fade)"/>
+    <g fill="none" stroke="#777980" opacity=".38">
+      <path d="M526 404l106-61v-64l126-73M574 404l98-57v-50l85-49M999 154l90-52V52l96-55M1024 185l105-61V74l78-45"/>
+      <path d="M650 68l454 262M704 28l456 263M613 112l451 260M606 357l558-322M774 405l433-250" stroke-dasharray="4 6"/>
+      <path d="M627 68h46m-23-18v36M1081 330h46m-23-18v36"/>
+    </g>
+    <g fill="none">
+      <use href="#route" stroke="#ff9028" stroke-width="9" filter="url(#glow)" opacity=".55"/>
+      <use href="#route" stroke="#ffa341" stroke-width="2"/>
+      <use href="#route" class="packet" stroke="#fff2c8" stroke-width="3" stroke-dasharray="26 284" stroke-dashoffset="0"/>
+    </g>
+    <use href="#port" x="652" y="289"/>
+    <use href="#port" x="1109" y="89"/>
+    <g transform="translate(880 135)">
+      <ellipse cy="126" rx="224" ry="142" fill="url(#bloom)" opacity=".38"/>
+      <use href="#plate" y="113"/>
+      <use href="#lit" y="89"/>
+      <use href="#plate" y="57"/>
+      <use href="#lit" y="32"/>
+      <use href="#plate"/>
+      <g transform="matrix(.866 .5 -.866 .5 0 0)">
+        <g stroke="#92949b" fill="none">
+          <rect x="-69" y="-69" width="138" height="138" rx="7"/>
+          <rect x="-65" y="-65" width="130" height="130" rx="5" stroke-opacity=".55"/>
+          <g transform="rotate(0)">
+            <circle cx="79" cy="79" r="4" fill="#15161b"/>
+            <path d="M77 79h4M-50 59v26m7-26v18l7 7m0-25v13h9v14m54-27v27m7-27v26m7-26v26m7-26v26"/>
+            <path d="M-14 59v20H8V59" stroke="#efaa51"/><circle cx="8" cy="79" r="2" fill="#ffae4d" stroke="none"/>
+          </g>
+          <g transform="rotate(90)">
+            <circle cx="79" cy="79" r="4" fill="#15161b"/>
+            <path d="M77 79h4M-50 59v26m7-26v18l7 7m0-25v13h9v14m54-27v27m7-27v26m7-26v26m7-26v26"/>
+            <path d="M-14 59v20H8V59" stroke="#efaa51"/><circle cx="8" cy="79" r="2" fill="#ffae4d" stroke="none"/>
+          </g>
+          <g transform="rotate(180)">
+            <circle cx="79" cy="79" r="4" fill="#15161b"/>
+            <path d="M77 79h4M-50 59v26m7-26v18l7 7m0-25v13h9v14m54-27v27m7-27v26m7-26v26m7-26v26"/>
+            <path d="M-14 59v20H8V59" stroke="#efaa51"/><circle cx="8" cy="79" r="2" fill="#ffae4d" stroke="none"/>
+          </g>
+          <g transform="rotate(270)">
+            <circle cx="79" cy="79" r="4" fill="#15161b"/>
+            <path d="M77 79h4M-50 59v26m7-26v18l7 7m0-25v13h9v14m54-27v27m7-27v26m7-26v26m7-26v26"/>
+            <path d="M-14 59v20H8V59" stroke="#efaa51"/><circle cx="8" cy="79" r="2" fill="#ffae4d" stroke="none"/>
+          </g>
+        </g>
+      </g>
+      <ellipse cy="-13" rx="118" ry="68" fill="url(#bloom)"/>
+      <path d="M-94-12V1L0 55 94 1v-13" stroke="#ffb853" fill="#4e301d"/>
+      <path d="M-94-12L0-66 94-12 0 42Z" stroke="#ffe3ab" stroke-width="2" fill="url(#light)"/>
+      <path d="M-83-12L0-60 83-12 0 36Z" stroke="#fff1ce" fill="none"/>
+      <path d="M-33-14l21 13 43-25" stroke="#301e14" stroke-width="11" stroke-linejoin="round" fill="none"/>
+    </g>
+    <g transform="translate(62 0)" font-family="Arial, Helvetica, sans-serif">
+      <g transform="translate(0 67)" stroke="#ffa537" stroke-width="3.5" stroke-linejoin="round" fill="none">
+        <path d="M0 8L15 0 30 8 15 16Z M0 16l15 8 15-8M0 24l15 8 15-8"/>
+      </g>
+      <text x="49" y="90" fill="#ffbb6f" font-family="monospace" font-size="18" letter-spacing="3">AGENT WORKFLOW</text>
+      <text x="-4" y="201" font-weight="700" font-size="88" letter-spacing="-4" fill="#fafafa">Lewis AI-DLC</text>
+      <text y="251" fill="#c4c6cd" font-size="26" letter-spacing="-.55">Coordinate agents. Verify every change.</text>
+      <g transform="translate(0 326)" font-family="monospace" font-size="16" letter-spacing="2" fill="#e2e3e6">
+        <text>DISCOVER</text><text x="175">DELEGATE</text><text x="350">VERIFY</text>
+        <path d="M112-6h44l-6-6m6 6-6 6M287-6h44l-6-6m6 6-6 6" fill="none" stroke="#ffac51" stroke-width="1.5"/>
+      </g>
+    </g>
+  </g>
+</svg>
