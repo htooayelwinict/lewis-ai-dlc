@@ -8,6 +8,43 @@ Use Git and Python 3.11+ on Linux, or Python 3.13+ on macOS with POSIX `waitid`,
 
 Version 1.7 adds a [private journal](#change-journal) and [delegated feature recovery](#feature-recovery) alongside [Type 1 source tracking](#type-1-source-tracker) and [build and test plans](#build-and-test-plans). Keep the same trusted store and behavior IDs when updating. The first plan adds a separate table on that runner. It leaves existing case records, budgets, hook claims and approvals alone. Regenerate and review any dedicated hook that refers to an older controller path. The offline suite exercises a simulated Codex turn. Live editing requires separate validation.
 
+## Tool discovery
+
+Run from a trusted controller checkout on the project host. No project setup, Git repository or runner store is required. Discovery ignores `DLC_STATE` and `--state`. Add `-B` to suppress Python bytecode caches in the controller checkout.
+
+```sh
+python3 -m dlc discover
+python3 -B -m dlc discover --tool local-helper --tool another-helper
+```
+
+The command prints one JSON list and exits 0, including when the result is `[]`. Here is an example with three matches.
+
+```json
+[
+  {"command": "claude", "name": "Claude Code"},
+  {"command": "codex", "name": "Codex"},
+  {"command": "agy", "name": "Antigravity"}
+]
+```
+
+Discovery checks these names in order.
+
+| Tool | Command |
+| --- | --- |
+| Orca IDE | `orca-ide`, then `orca` only on macOS |
+| Claude Code | `claude` |
+| Codex | `codex` |
+| Kiro | `kiro-cli` |
+| Grok Build | `grok` |
+| Antigravity | `agy` |
+| Devin CLI | `devin` |
+
+Repeat `--tool NAME` or `--tool=NAME` to append literal command names in the supplied order. Each extra uses its command as its display name. Values must fully match `[A-Za-z0-9_][A-Za-z0-9_.+-]*`. Discovery skips other values, paths and missing commands. A missing argument or unknown option is a usage error (exit 2). Both Orca names are reserved. On Linux, discovery ignores bare `orca` even when explicitly supplied.
+
+Only absolute directories in `PATH` count. An unset, empty or entirely relative path yields `[]`. The first matching executable regular file wins. Repeated names and links to the same file produce one row. Shell functions and shell aliases are outside this lookup. Confirm the actual executable before use, especially if your shell searches relative directories.
+
+Discovery never runs candidates, checks accounts or sessions, contacts providers or writes an inventory. A match proves only that a command resolves to an executable. Check identity, availability, sign-in requirements, cost and permission separately before use. Editor features and native helpers may exist without a command.
+
 ## Try the complete local fixture
 
 From the controller root, run this block in Bash. It creates a private temporary store and a separate one-file repository. The editor is an ordinary local Python subprocess. The first change loses legitimate edits, the second deduplicates by identity. Only the last two Git commands touch the example checkout after setup.
@@ -72,7 +109,16 @@ Supply one or more unique `--preserve NAME=FILE` arguments. Reserve `original` a
 
 ### Orca and handoffs
 
-In Orca select the existing project on the authoritative host, open its terminal, change to the trusted controller root and set the same `DLC_STATE`. Use a persistent terminal or tmux for long runs. A second machine can use another Orca terminal on that host or an existing authorized connection.
+For [independent work](WORKFLOW.md#delegating-independent-work), the lead selects the [Orca IDE CLI](https://orca.dev/docs/cli/overview) **after discovery**. Discovery only checks PATH. It cannot choose the session's CLI or the target workspace.
+
+Replace `ORCA` throughout with the executable selected by the installed Orca skill. Use the confirmed session command (`ORCA_CLI_COMMAND`) even if discovery lists a different build or no match. Without a supplied command, follow the skill's environment rules. On Linux outside a managed session or development checkout, use confirmed `orca-ide`. Skip ambiguous bare `orca` on Linux because it may be the GNOME screen reader.
+
+If the selected executable fails, stop the handoff and report the exact error. Never silently switch builds.
+
+1. Confirm the project host and target workspace. Run `ORCA agent installed --worktree active --json` to [list enabled tools](https://orca.dev/docs/cli/reference) only if the target is active. Otherwise replace `active` with the verified workspace selector.
+2. Run `ORCA skills get orchestration --full` and follow the [installed orchestration guide](https://orca.dev/docs/cli/orchestration) to assign the work once on that same host and workspace. Resolve uncertain delivery in the original channel before any reassignment.
+
+For supervised repairs in Orca, select the existing project on the authoritative host, open its terminal, change to the trusted controller root and set the same `DLC_STATE`. Use a persistent terminal or tmux for long runs. A second machine can use another Orca terminal on that host or an existing authorized connection.
 
 ```bash
 ssh runner 'cd "$HOME/tools/lewis-ai-dlc" && DLC_STATE="$HOME/.local/state/dlc-runner" python3 -m dlc status demo/notes save-once'

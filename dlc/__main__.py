@@ -1,4 +1,4 @@
-"""Command interface. All controls except export and the hook return a JSON object."""
+"""Command interface. Discovery returns a JSON list. Export and hooks use dedicated formats."""
 
 import argparse
 import json
@@ -15,6 +15,9 @@ def parser():
     cli.add_argument("--state", default=os.getenv("DLC_STATE"), help="absolute runner state directory")
     commands = cli.add_subparsers(dest="action", required=True)
     journal.commands(commands)
+    discover = commands.add_parser("discover", allow_abbrev=False, help="list local tool commands without running them")
+    discover.add_argument("--tool", action="append", default=[], metavar="NAME",
+                          help="also look for this executable name (repeatable)")
     setup = commands.add_parser("setup", allow_abbrev=False, help="prepare project tracking for Codex and Claude")
     target = setup.add_mutually_exclusive_group(required=True)
     target.add_argument("--repo", type=Path)
@@ -131,6 +134,9 @@ def gate(root, record, args):
 
 
 def dispatch(args):
+    if args.action == "discover":
+        from . import discovery
+        return discovery.discover(args.tool)
     if args.action == "setup":
         from . import setup
         return setup.prepare(args)
@@ -212,6 +218,8 @@ def main(argv):
             sys.stdout.buffer.write(output)
             return 0
         print(json.dumps(output, sort_keys=True))
+        if args.action == "discover":
+            return 0
         if args.action == "setup":
             return int(not output["ready"])
         if args.action == "journal" and args.operation == "check":

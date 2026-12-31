@@ -100,6 +100,23 @@ Pin and run the baseline before editing and reproduce the original defect. Prese
 
 Use `python3 -m dlc task PROJECT TASK` for planned checks when eligible. Declare actual inputs and outputs. Reuse valid evidence. Avoid polling and duplicate launches.
 
+### Delegating independent work
+
+Use this guidance on existing products. For Type 1, defer discovery and helper searches until assembly and repair queue resolution are complete. Keep the stricter rules for [parallel checks](#optional-parallel-checks-through-orca), supervised repairs and independent review.
+
+If a direct check is quicker, do it yourself. When an approved task has independent work worth delegating, confirm that project rules allow delegation and the intended data sharing. Run [`python3 -m dlc discover`](CLI.md#tool-discovery) from the trusted controller on the project host. A match grants no authority. An empty list or failed discovery still allows permitted native help or solo work.
+
+Choose the first suitable, permitted route.
+
+1. Use the [Orca IDE CLI for the target workspace](CLI.md#orca-and-handoffs). Prefer the confirmed session executable over a PATH match. Let Orca coordinate the handoff.
+2. If Orca is unavailable, coordinate directly with a permitted native subagent.
+3. Without native help, use a documented one-shot CLI only with explicit permission both to invoke it and to share the relevant project data.
+4. Otherwise continue solo. No installation is required.
+
+Give one helper the bounded task, relevant revision, allowed actions and expected answer. Keep one owner per change. If the handoff might have been accepted, resolve delivery through the original channel before reassigning anything.
+
+Verify the final revision with the usual DLC checks. A helper’s completion message cannot establish success. Keep progress, change records and repair history intact. [Stop after two failed fixes](#loop-breaker) for the same defect across all handoffs, or sooner when required.
+
 ### Optional parallel checks through Orca
 
 For existing products or after Type 1 assembly and queue resolution only. Never seek helpers during Type 1 coding.
@@ -107,10 +124,10 @@ For existing products or after Type 1 assembly and queue resolution only. Never 
 1. When a usable part is ready, check for a running claim or reusable evidence first. Hand off only a ready build, focused test, real-flow run or bounded debugging question. Keep independent coding moving.
 2. Use an authorized, already running, idle agent in the **same worktree**. Match the exact worktree, terminal handle and live agent using Orca’s agent, terminal and worker listings. Recheck availability, assignment ownership and machine capacity immediately before sending. A finished task alone cannot establish idleness. Skip busy, sleeping, protected, unrelated or ambiguous terminals.
 3. Give the helper the task and behavior IDs, exact inputs, expected result, allowed check, time budget and evidence to return. Isolate outputs, ports and test data. Helpers diagnose and report. The primary agent applies approved fixes and the coordinator updates the plan.
-4. For a new supervised check on a verified free terminal, use the installed Orca orchestration guide and the terminal’s existing workspace. For example, where supported, use
+4. For a new supervised check on a verified free terminal, follow the installed Orca orchestration guide. Keep the [same confirmed CLI](CLI.md#orca-and-handoffs), host and terminal workspace throughout. On failure, stop and report the error without switching builds. For a terminal verified on the local Orca server, use
 
    ```sh
-   "${ORCA_CLI_COMMAND:-orca}" orchestration worker-start --environment 'local' --terminal '<verified-handle>' --keep-open --spec-file '<brief-path>'
+   ORCA orchestration worker-start --environment 'local' --terminal '<verified-handle>' --keep-open --spec-file '<brief-path>'
    ```
 
    Omit worktree and new-agent selection. Never interrupt, reopen or close terminals or spawn agents for this shortcut. Require stable inputs. If capacity, isolation, permission or Orca is unavailable, run deferred checks sequentially after coding and queued repairs. Reconcile uncertain delivery before reassigning anything.
